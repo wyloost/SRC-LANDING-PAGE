@@ -33,6 +33,7 @@ export interface ResponsiveImageAsset {
 // Image Assets (Modern AVIF / WebP responsive variants + fallback)
 export const PORTFOLIO_IMAGES = {
   portrait: '/images/profile-portrait-800.png?v=2',
+  portraitCutout: '/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png',
   portraitAsset: {
     fallback: '/images/profile-portrait-800.png?v=2',
     webpSrcSet:
@@ -95,7 +96,7 @@ export interface DesignerProfile {
 }
 
 export const DESIGNER_PROFILE: DesignerProfile = {
-  name: 'ISKHAK ABDUL LATIF',
+  name: 'shakdsgn',
   wordmark: 'shakdsgn.',
   role: 'Graphic Designer & Visual Artist',
   eyebrow: 'INDEPENDENT GRAPHIC DESIGNER & VISUAL ARTIST',
@@ -111,7 +112,7 @@ export const DESIGNER_PROFILE: DesignerProfile = {
     'https://wa.me/6289687865737?text=Hi%20shak,%20I%20would%20like%20to%20discuss%20a%20design%20project!',
   socials: {
     behance: 'https://behance.net/shakdsgn',
-    instagram: 'https://instagram.com/wyloostudio',
+    instagram: 'https://instagram.com/wyloocreative',
     fiverr: 'https://www.fiverr.com/shakdsgn',
     linkedin: 'https://linkedin.com/in/shakdsgn',
   },
@@ -549,5 +550,3 @@ export function getLocalizedPricingPackages(locale: Locale): PricingPackage[] {
   }
   return PRICING_PACKAGES;
 }
-
-

@@ -29,21 +29,21 @@ export function NotFoundPage({ onGoHome, onExploreProjects }: NotFoundPageProps)
           }}
         >
           <div
-            className="text-6xl sm:text-7xl font-extrabold tracking-[-2px] leading-none tabular-nums"
+            className="type-code"
             style={{ color: 'var(--accent-text)' }}
           >
             <span className="text-gradient-accent">{t('errors.notFoundCode')}</span>
           </div>
 
           <h1
-            className="type-h2 mt-5"
+            className="type-h2 mt-4"
             style={{ color: 'var(--text-primary)' }}
           >
             {t('errors.notFoundHeading')}
           </h1>
 
           <p
-            className="type-body mt-4 mx-auto max-w-md"
+            className="type-body mt-4 mx-auto"
             style={{ color: 'var(--text-secondary)' }}
           >
             {t('errors.notFoundDescription')}

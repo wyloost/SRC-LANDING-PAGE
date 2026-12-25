@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Globe } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { buildLocalizedPath, type Locale } from '../i18n';
+import { type Locale } from '../i18n';
+import { usePointerGlow } from './GlowCard';
 
 interface LanguageSwitcherProps {
   locale: Locale;
@@ -11,69 +13,66 @@ interface LanguageSwitcherProps {
 
 export function LanguageSwitcher({
   locale,
-  basePath,
+  basePath: _basePath,
   onSelectLocale,
   className = '',
 }: LanguageSwitcherProps) {
   const { t } = useTranslation();
+  const { ref, handlePointerEnter, handlePointerMove } = usePointerGlow<HTMLDivElement>();
+  const [spinTick, setSpinTick] = useState(0);
+  const prevLocaleRef = useRef<Locale>(locale);
 
-  const search = typeof window !== 'undefined' ? window.location.search : '';
-  const hash = typeof window !== 'undefined' ? window.location.hash : '';
+  useEffect(() => {
+    if (prevLocaleRef.current !== locale) {
+      prevLocaleRef.current = locale;
+      setSpinTick((tick) => tick + 1);
+    }
+  }, [locale]);
 
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, target: Locale) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-    e.preventDefault();
+  const handleSelect = (target: Locale) => {
     if (target === locale) return;
     onSelectLocale(target);
   };
 
-  const renderItem = (target: Locale, label: string, ariaLabel: string) => {
+  const renderOption = (target: Locale, label: string, optionLabel: string) => {
     const isActive = locale === target;
-    const href = buildLocalizedPath(target, basePath, search, hash);
 
     return (
-      <a
-        href={href}
-        onClick={(e) => handleClick(e, target)}
-        aria-label={ariaLabel}
-        aria-current={isActive ? 'true' : undefined}
-        className="interactive-hover inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2.5 rounded-lg type-button text-xs sm:text-sm font-bold tracking-[0.04em] whitespace-nowrap"
-        style={
-          isActive
-            ? {
-                backgroundColor: 'var(--accent-bg)',
-                color: 'var(--accent-on-bg)',
-              }
-            : {
-                backgroundColor: 'transparent',
-                color: 'var(--text-secondary)',
-              }
-        }
+      <button
+        type="button"
+        onClick={() => handleSelect(target)}
+        aria-label={optionLabel}
+        aria-pressed={isActive}
+        className={`lang-pill-option whitespace-nowrap ${
+          isActive ? 'is-active' : ''
+        }`}
       >
-        {label}
-      </a>
+        <span>{label}</span>
+      </button>
     );
   };
 
   return (
     <div
+      ref={ref}
       role="group"
       aria-label={t('langSwitcher.groupLabel')}
-      className={`inline-flex items-center rounded-xl p-0.5 shrink-0 theme-surface ${className}`.trim()}
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-subtle)',
-      }}
+      onPointerEnter={handlePointerEnter}
+      onPointerMove={handlePointerMove}
+      className={`lang-pill shrink-0 ${className}`.trim()}
     >
-      {renderItem('en', t('langSwitcher.en'), t('langSwitcher.switchToEn'))}
-      <span
-        aria-hidden="true"
-        className="text-xs select-none opacity-40"
-        style={{ color: 'var(--text-secondary)' }}
-      >
-        |
+      <span aria-hidden="true" className="lang-pill-globe-wrap hidden sm:inline-flex">
+        <Globe
+          key={spinTick}
+          className={`w-4 h-4 shrink-0 ${spinTick > 0 ? 'lang-pill-globe-spin' : ''}`}
+        />
       </span>
-      {renderItem('id', t('langSwitcher.id'), t('langSwitcher.switchToId'))}
+
+      <div className="lang-pill-track" data-locale={locale}>
+        <span aria-hidden="true" className="lang-pill-thumb" />
+        {renderOption('en', t('langSwitcher.en'), t('langSwitcher.switchToEn'))}
+        {renderOption('id', t('langSwitcher.id'), t('langSwitcher.switchToId'))}
+      </div>
     </div>
   );
 }

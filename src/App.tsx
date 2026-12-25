@@ -17,7 +17,6 @@ import {
   Compass,
   Menu,
   X,
-  MessageCircle,
   Mail,
   Send,
   CheckCircle2,
@@ -49,6 +48,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { SeoManager } from './components/SeoManager';
 import { NotFoundPage } from './components/NotFoundPage';
+import { HeroTypingLine } from './components/HeroTypingLine';
 
 const NAV_ITEMS = [
   { id: 'hero', labelKey: 'nav.home' },
@@ -227,9 +227,15 @@ export default function App() {
   const [heroImgSrc, setHeroImgSrc] = useState<string>(
     DESIGNER_PROFILE.portrait || PORTFOLIO_IMAGES.portraitAsset.fallback
   );
+  const [heroCutoutFailed, setHeroCutoutFailed] = useState(false);
 
   const heroFallbackIdxRef = useRef<number>(0);
+  const heroParallaxRef = useRef<HTMLDivElement | null>(null);
+  const heroParallaxRafRef = useRef<number | null>(null);
   const copyTimerRef = useRef<number | null>(null);
+  const langFadeTimerRef = useRef<number | null>(null);
+  const langFadeRafRef = useRef<number | null>(null);
+  const [isLangFading, setIsLangFading] = useState(false);
 
   // Sync i18n strictly from URL route (never browser/cookie/location redirect)
   useEffect(() => {
@@ -280,6 +286,23 @@ export default function App() {
     void i18n.changeLanguage(nextLocale);
     setRoute(parseRoute(window.location.pathname));
     setMobileMenuOpen(false);
+
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (langFadeTimerRef.current !== null) {
+        window.clearTimeout(langFadeTimerRef.current);
+      }
+      if (langFadeRafRef.current !== null) {
+        window.cancelAnimationFrame(langFadeRafRef.current);
+      }
+      setIsLangFading(false);
+      langFadeRafRef.current = window.requestAnimationFrame(() => {
+        setIsLangFading(true);
+        langFadeTimerRef.current = window.setTimeout(() => {
+          setIsLangFading(false);
+          langFadeTimerRef.current = null;
+        }, 220);
+      });
+    }
   };
 
   useEffect(() => {
@@ -294,8 +317,50 @@ export default function App() {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (heroParallaxRafRef.current !== null) {
+        window.cancelAnimationFrame(heroParallaxRafRef.current);
+      }
+      if (langFadeTimerRef.current !== null) {
+        window.clearTimeout(langFadeTimerRef.current);
+      }
+      if (langFadeRafRef.current !== null) {
+        window.cancelAnimationFrame(langFadeRafRef.current);
+      }
     };
   }, []);
+
+  // Desktop-only subtle parallax for the Hero arch portrait (respects prefers-reduced-motion)
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (typeof window === 'undefined' || e.pointerType === 'touch') return;
+    if (window.innerWidth < 1024) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const target = heroParallaxRef.current;
+    if (!target) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+
+    if (heroParallaxRafRef.current !== null) {
+      window.cancelAnimationFrame(heroParallaxRafRef.current);
+    }
+
+    heroParallaxRafRef.current = window.requestAnimationFrame(() => {
+      target.style.transform = `translate3d(${(nx * 14).toFixed(2)}px, ${(ny * 10).toFixed(2)}px, 0)`;
+    });
+  };
+
+  const handleHeroPointerLeave = () => {
+    const target = heroParallaxRef.current;
+    if (!target) return;
+    if (heroParallaxRafRef.current !== null) {
+      window.cancelAnimationFrame(heroParallaxRafRef.current);
+    }
+    target.style.transform = 'translate3d(0, 0, 0)';
+  };
 
   // Track active section in navbar via IntersectionObserver
   useEffect(() => {
@@ -371,7 +436,9 @@ export default function App() {
     budgetId: pricingPackages[1]?.id || 'growth',
     message: '',
   });
-  const [formErrors, setFormErrors] = useState<Record<string, 'nameRequired' | 'emailRequired' | 'emailInvalid' | 'messageRequired'>>({});
+  const [formErrors, setFormErrors] = useState<
+    Record<string, 'nameRequired' | 'emailRequired' | 'emailInvalid' | 'messageRequired'>
+  >({});
   const [formSubmitted, setFormSubmitted] = useState(false);
 
   const selectedServiceLabel =
@@ -425,7 +492,10 @@ export default function App() {
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errors: Record<string, 'nameRequired' | 'emailRequired' | 'emailInvalid' | 'messageRequired'> = {};
+    const errors: Record<
+      string,
+      'nameRequired' | 'emailRequired' | 'emailInvalid' | 'messageRequired'
+    > = {};
     if (!formState.name.trim()) errors.name = 'nameRequired';
     if (!formState.email.trim()) {
       errors.email = 'emailRequired';
@@ -553,7 +623,7 @@ export default function App() {
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="site-container h-20 flex items-center justify-between gap-2 sm:gap-6">
+        <div className="site-container h-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
           {/* Logo / Brand Wordmark */}
           <a
             href={buildLocalizedPath(locale, '/', '', '#hero')}
@@ -561,7 +631,7 @@ export default function App() {
               e.preventDefault();
               scrollToSection('hero');
             }}
-            className="interactive-hover interactive-press inline-flex items-center gap-1.5 sm:gap-2 text-lg sm:text-2xl font-extrabold tracking-[-0.5px] shrink-0 min-h-[44px]"
+            className="interactive-hover interactive-press inline-flex items-center gap-1.5 sm:gap-2 type-wordmark shrink-0 h-11"
             style={{ color: 'var(--text-primary)' }}
           >
             <span>{profile.wordmark.replace('.', '')}</span>
@@ -575,7 +645,7 @@ export default function App() {
           </a>
 
           {/* Desktop Navigation Links with Sliding Underline & Active State */}
-          <nav aria-label={t('nav.mainLabel')} className="hidden lg:flex items-center gap-3 xl:gap-4">
+          <nav aria-label={t('nav.mainLabel')} className="hidden lg:flex items-center gap-2 xl:gap-4">
             {NAV_ITEMS.map((nav) => {
               const isActive = !route.isNotFound && activeSection === nav.id;
               return (
@@ -584,7 +654,7 @@ export default function App() {
                   type="button"
                   onClick={() => scrollToSection(nav.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`nav-link whitespace-nowrap shrink-0 ${
+                  className={`nav-link h-11 whitespace-nowrap shrink-0 ${
                     isActive ? 'is-active' : ''
                   }`}
                 >
@@ -608,14 +678,14 @@ export default function App() {
               href={profile.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-full type-button whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center gap-2 px-4 xl:px-5 h-11 rounded-xl type-button whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--accent-bg)',
                 color: 'var(--accent-on-bg)',
                 border: '1px solid var(--accent-border)',
               }}
             >
-              <MessageCircle className="w-4 h-4" />
+              <span aria-hidden="true" className="whatsapp-icon w-4 h-4 shrink-0" />
               <span>{t('nav.whatsapp')}</span>
             </GlowAnchor>
 
@@ -623,7 +693,7 @@ export default function App() {
             <GlowButton
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl shrink-0"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 color: 'var(--text-primary)',
@@ -632,7 +702,7 @@ export default function App() {
               aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
               aria-expanded={mobileMenuOpen}
             >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </GlowButton>
           </div>
         </div>
@@ -678,7 +748,7 @@ export default function App() {
                     color: 'var(--accent-on-bg)',
                   }}
                 >
-                  <MessageCircle className="w-4 h-4" />
+                  <span aria-hidden="true" className="whatsapp-icon w-4 h-4 shrink-0" />
                   <span>{t('nav.chatWhatsApp')}</span>
                 </GlowAnchor>
               </div>
@@ -687,7 +757,7 @@ export default function App() {
         )}
       </header>
 
-      <main className="relative z-10">
+      <main className={`relative z-10 ${isLangFading ? 'lang-fade-active' : ''}`}>
         {route.isNotFound ? (
           <NotFoundPage
             onGoHome={() => scrollToSection('hero')}
@@ -698,22 +768,25 @@ export default function App() {
         {/* 2. HERO SECTION */}
         <section
           id="hero"
-          className="section-space theme-surface"
+          onPointerMove={handleHeroPointerMove}
+          onPointerLeave={handleHeroPointerLeave}
+          className="relative flex items-center py-8 sm:py-10 lg:py-8 lg:min-h-[calc(100svh-80px)] overflow-x-clip theme-surface"
           style={{
             backgroundColor: 'var(--bg-page)',
             color: 'var(--text-primary)',
           }}
         >
           <div className="site-container">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-10 lg:gap-12 items-center">
-              {/* Left Column: Eyebrow, Headline, Value Prop & Actions */}
-              <div className="md:col-span-7 flex flex-col justify-center">
+            <div className="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-y-6 lg:gap-y-0 gap-x-10 xl:gap-x-14 items-center">
+              {/* Group 1 (Mobile: 1st | Desktop: Left top): Role Label, 3-Line Headline & Typing Line */}
+              <div className="order-1 lg:col-start-1 lg:row-start-1 lg:self-end flex flex-col justify-end min-w-0">
                 <div
-                  className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug mb-6 max-w-full w-fit theme-surface"
+                  className="hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     border: '1px solid var(--accent-border)',
                     color: 'var(--accent-text)',
+                    animationDelay: '0ms',
                   }}
                 >
                   <span
@@ -724,28 +797,147 @@ export default function App() {
                 </div>
 
                 <h1
-                  className="type-h1 text-balance"
-                  style={{ color: 'var(--text-primary)' }}
+                  className="hero-headline hero-fade-up mt-4 mb-4"
+                  style={{
+                    color: 'var(--text-primary)',
+                    animationDelay: '90ms',
+                  }}
                 >
-                  {t('hero.headlineBefore')}{' '}
-                  <span className="text-gradient-accent">{t('hero.headlineHighlight1')}</span>{' '}
-                  {t('hero.headlineMiddle')}{' '}
-                  <span className="text-gradient-accent">{t('hero.headlineHighlight2')}</span>
+                  <span className="block sm:inline xl:block xl:whitespace-nowrap">
+                    {t('hero.headlineLine1')}
+                  </span>{' '}
+                  <span className="block sm:inline xl:block xl:whitespace-nowrap text-gradient-accent">
+                    {t('hero.headlineLine2')}
+                  </span>{' '}
+                  <span className="block sm:inline xl:block xl:whitespace-nowrap">
+                    {t('hero.headlineLine3')}
+                  </span>
                 </h1>
 
+                <div className="hero-fade-up" style={{ animationDelay: '180ms' }}>
+                  <HeroTypingLine
+                    prefix={t('hero.typingLabel')}
+                    roles={
+                      t('hero.typingRoles', { returnObjects: true }) as string[]
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* Group 2 (Mobile: 2nd | Desktop: Right full-height): Tall Arch Portrait with Breakout Head */}
+              <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-center flex justify-center lg:justify-end">
+                <div
+                  ref={heroParallaxRef}
+                  className="relative w-full max-w-[264px] sm:max-w-[320px] lg:max-w-[360px] xl:max-w-[380px] pt-2 sm:pt-3 lg:pt-2 lg:-mt-6 xl:-mt-8 transition-transform duration-300 ease-out will-change-transform"
+                >
+                  {/* Soft Radial Glow behind the Arch */}
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-0 top-6 bottom-2 rounded-t-full rounded-b-[32px] blur-3xl opacity-55 -z-20 pointer-events-none"
+                    style={{
+                      background:
+                        'radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--color-accent) 42%, transparent) 0%, transparent 72%)',
+                    }}
+                  />
+
+                  {/* Arch Frame Stack */}
+                  <div className="relative aspect-[3/4] w-full">
+                    {/* Filled Arch Backdrop */}
+                    <div
+                      aria-hidden="true"
+                      className="hero-arch-backdrop absolute inset-x-0 bottom-0 top-[14%] rounded-t-full rounded-b-[28px] shadow-xl pointer-events-none"
+                    />
+
+                    {/* Cutout Portrait (head breaks out above arch top; shoulders clip cleanly to rounded bottom) */}
+                    <div className="relative w-full h-full rounded-b-[28px] overflow-hidden z-10 pointer-events-none">
+                      {!heroCutoutFailed ? (
+                        <img
+                          src={PORTFOLIO_IMAGES.portraitCutout}
+                          alt={t('hero.portraitAlt', { name: profile.name })}
+                          loading="eager"
+                          decoding="async"
+                          fetchPriority="high"
+                          onError={() => setHeroCutoutFailed(true)}
+                          className="w-full h-full object-cover object-top select-none"
+                        />
+                      ) : (
+                        <ResponsivePicture
+                          asset={PORTFOLIO_IMAGES.portraitAsset}
+                          customSrc={heroImgSrc}
+                          alt={t('hero.portraitAlt', { name: profile.name })}
+                          sizes="(max-width: 640px) 264px, (max-width: 1024px) 320px, 380px"
+                          eager={true}
+                          onError={handleHeroImgError}
+                          className="w-full h-full block"
+                          imgStyle={{
+                            objectFit: 'cover',
+                            objectPosition: '50% 20%',
+                          }}
+                        />
+                      )}
+                    </div>
+
+                    {/* Floating Chip 1: Brand Identity (mid-left edge, clear of face) */}
+                    <div
+                      className="hero-chip-float absolute left-0 -translate-x-2 sm:-translate-x-5 top-[58%] z-20 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
+                        border: '1px solid var(--border-strong)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <Sparkles
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--accent-text)' }}
+                      />
+                      <span>{t('hero.chipBrandIdentity')}</span>
+                    </div>
+
+                    {/* Floating Chip 2: Available for Projects (bottom-right edge, clear of face) */}
+                    <div
+                      className="hero-chip-float-alt absolute right-0 translate-x-2 sm:translate-x-5 bottom-[9%] z-20 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
+                        border: '1px solid var(--border-strong)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{
+                          backgroundColor: 'var(--accent-text)',
+                          boxShadow: '0 0 8px var(--glow-shadow)',
+                        }}
+                      />
+                      <span>{t('hero.chipAvailable')}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Group 3 (Mobile: 3rd | Desktop: Left bottom): Description, CTAs & Social Links */}
+              <div className="order-3 lg:col-start-1 lg:row-start-2 lg:self-start flex flex-col min-w-0">
                 <p
-                  className="type-subtitle mt-6"
-                  style={{ color: 'var(--text-secondary)' }}
+                  className="type-subtitle hero-fade-up mt-0 lg:mt-4"
+                  style={{
+                    color: 'var(--text-secondary)',
+                    animationDelay: '260ms',
+                  }}
                 >
                   {t('hero.subtitle')}
                 </p>
 
                 {/* Primary & Secondary CTAs (min 44x44px touch targets) */}
-                <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+                <div
+                  className="hero-fade-up mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5"
+                  style={{ animationDelay: '340ms' }}
+                >
                   <GlowButton
                     type="button"
                     onClick={() => scrollToSection('projects')}
-                    className="inline-flex items-center justify-center gap-2.5 px-7 min-h-[52px] rounded-xl type-button whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2.5 px-7 min-h-[50px] rounded-xl type-button whitespace-nowrap"
                     style={{
                       backgroundColor: 'var(--accent-bg)',
                       color: 'var(--accent-on-bg)',
@@ -758,7 +950,7 @@ export default function App() {
                   <GlowButton
                     type="button"
                     onClick={() => scrollToSection('contact')}
-                    className="inline-flex items-center justify-center px-7 min-h-[52px] rounded-xl type-button whitespace-nowrap"
+                    className="inline-flex items-center justify-center px-7 min-h-[50px] rounded-xl type-button whitespace-nowrap"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       color: 'var(--text-primary)',
@@ -769,115 +961,35 @@ export default function App() {
                   </GlowButton>
                 </div>
 
-                {/* Availability Status Row */}
-                <div
-                  className="mt-10 pt-6 flex flex-wrap items-center gap-3 type-caption theme-surface"
-                  style={{
-                    borderTop: '1px solid var(--border-subtle)',
-                    color: 'var(--text-secondary)',
-                  }}
+                {/* Compact Social Links */}
+                <nav
+                  aria-label={t('hero.socialAriaLabel')}
+                  className="hero-fade-up mt-6 flex flex-wrap items-center gap-x-5 gap-y-1"
+                  style={{ animationDelay: '420ms' }}
                 >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
-                    style={{ backgroundColor: 'var(--accent-text)' }}
-                  />
-                  <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {profile.availability}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{profile.location}</span>
-                </div>
-              </div>
-
-              {/* Right Column: Tightly Cropped Headshot Card (580x580 native >= 2x of ~298px display) */}
-              <div className="md:col-span-5 flex justify-center md:justify-end">
-                <div className="relative w-full max-w-[330px]">
-                  <div
-                    aria-hidden="true"
-                    className="absolute -inset-3 rounded-[32px] blur-2xl -z-10"
-                    style={{
-                      background:
-                        'radial-gradient(circle, color-mix(in srgb, var(--color-accent) 20%, transparent) 0%, transparent 70%)',
-                    }}
-                  />
-
-                  <GlowCard
-                    interactive={false}
-                    className="rounded-[28px] p-4 shadow-xl"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    {/* Full-fill 1:1 Square Portrait Frame */}
-                    <div
-                      className="relative aspect-square w-full rounded-[20px] overflow-hidden theme-surface"
-                      style={{
-                        backgroundColor: 'var(--accent-bg)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
+                  {[
+                    { label: 'Behance', href: profile.socials.behance },
+                    { label: 'Instagram', href: profile.socials.instagram },
+                    { label: 'Fiverr', href: profile.socials.fiverr },
+                    { label: 'LinkedIn', href: profile.socials.linkedin },
+                  ].map((social) => (
+                    <a
+                      key={social.label}
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="interactive-hover inline-flex items-center gap-1 min-h-[44px] type-caption font-semibold hover:opacity-100"
+                      style={{ color: 'var(--text-secondary)' }}
                     >
-                      <ResponsivePicture
-                        asset={PORTFOLIO_IMAGES.portraitAsset}
-                        customSrc={heroImgSrc}
-                        alt={t('hero.portraitAlt', { name: profile.name })}
-                        sizes="(max-width: 640px) 280px, (max-width: 1024px) 298px, 340px"
-                        eager={true}
-                        onError={handleHeroImgError}
-                        className="w-full h-full block interactive-hover"
-                        imgStyle={{
-                          objectFit: 'cover',
-                          objectPosition: '50% 50%',
-                        }}
+                      <span>{social.label}</span>
+                      <ArrowUpRight
+                        aria-hidden="true"
+                        className="w-3.5 h-3.5 shrink-0"
+                        style={{ color: 'var(--accent-text)' }}
                       />
-                    </div>
-
-                    {/* Floating Info Row: Creative Designer */}
-                    <div
-                      className="mt-4 px-4 py-3 rounded-2xl flex items-center justify-between gap-3 type-caption theme-surface"
-                      style={{
-                        backgroundColor: 'var(--bg-section-alt)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <Sparkles
-                          className="w-4 h-4 shrink-0"
-                          style={{ color: 'var(--accent-text)' }}
-                        />
-                        <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                          {t('hero.cardRole')}
-                        </span>
-                      </div>
-                      <span
-                        className="px-2.5 py-1 rounded-md type-label uppercase whitespace-nowrap"
-                        style={{
-                          backgroundColor: 'var(--accent-soft)',
-                          color: 'var(--accent-text)',
-                        }}
-                      >
-                        {t('hero.cardQuarter')}
-                      </span>
-                    </div>
-
-                    {/* Floating Info Row: Available for Projects */}
-                    <div
-                      className="mt-2 px-4 py-3 rounded-2xl flex items-center gap-2.5 type-caption theme-surface"
-                      style={{
-                        backgroundColor: 'var(--bg-page)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: 'var(--accent-text)' }}
-                      />
-                      <span style={{ color: 'var(--text-secondary)' }}>
-                        {t('hero.cardStatus')}
-                      </span>
-                    </div>
-                  </GlowCard>
-                </div>
+                    </a>
+                  ))}
+                </nav>
               </div>
             </div>
           </div>
@@ -927,11 +1039,11 @@ export default function App() {
               {/* Row 1: Centered Header */}
               <Reveal>
                 <div className="max-w-2xl mx-auto text-center mb-10 lg:mb-14">
-                  <h2 className="type-h1 text-balance" style={{ color: 'var(--text-primary)' }}>
+                  <h2 className="type-h2 text-balance" style={{ color: 'var(--text-primary)' }}>
                     <span className="text-gradient-accent">{t('about.heading')}</span>
                   </h2>
                   <p
-                    className="type-subtitle mt-4 text-balance"
+                    className="type-subtitle mx-auto mt-4 text-balance"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {t('about.subtitle')}
@@ -945,7 +1057,7 @@ export default function App() {
                   {/* Left Column: Greeting, Bio, Thin-Bordered Quote Box & 2 Action Buttons */}
                   <div className="lg:col-span-7 flex flex-col justify-center order-2 lg:order-1">
                     <h3
-                      className="text-2xl sm:text-3xl lg:text-[2.125rem] font-extrabold tracking-[-0.75px] leading-tight text-balance"
+                      className="type-subheading text-balance"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {t('about.greetingPrefix')}{' '}
@@ -955,14 +1067,14 @@ export default function App() {
                     </h3>
 
                     <p
-                      className="type-body mt-5 max-w-[62ch]"
+                      className="type-body mt-4"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {profile.bio1}
                     </p>
 
                     <p
-                      className="type-body mt-4 max-w-[62ch]"
+                      className="type-body mt-4"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {profile.bio2}
@@ -972,7 +1084,7 @@ export default function App() {
                     <GlowCard
                       interactive
                       glowSize={220}
-                      className="mt-6 px-5 py-4 rounded-2xl max-w-[62ch] theme-surface"
+                      className="mt-6 px-5 py-4 rounded-2xl max-w-[65ch] theme-surface"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
                         border: '1px solid var(--border-subtle)',
@@ -1118,7 +1230,7 @@ export default function App() {
                           </div>
 
                           <div
-                            className="text-4xl sm:text-[2.625rem] font-extrabold leading-none tracking-[-1.25px] tabular-nums"
+                            className="type-metric"
                             style={{ color: 'var(--text-primary)' }}
                           >
                             {stat.value}
@@ -1238,7 +1350,7 @@ export default function App() {
                       </h3>
 
                       <p
-                        className="type-body mt-3"
+                        className="type-body mt-4"
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {service.description}
@@ -1443,7 +1555,7 @@ export default function App() {
                         </h3>
 
                         <p
-                          className="type-body mt-3 line-clamp-2"
+                          className="type-body mt-4 line-clamp-2"
                           style={{ color: 'var(--text-secondary)' }}
                         >
                           {project.summary}
@@ -1521,7 +1633,7 @@ export default function App() {
                     <div>
                       <div className="flex items-center justify-between mb-6">
                         <span
-                          className="text-3xl font-extrabold tracking-[-1px] tabular-nums"
+                          className="type-step"
                           style={{ color: 'var(--accent-text)' }}
                         >
                           {step.step}
@@ -1546,7 +1658,7 @@ export default function App() {
                       </h3>
 
                       <p
-                        className="type-body mt-3"
+                        className="type-body mt-4"
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {step.summary}
@@ -1666,7 +1778,7 @@ export default function App() {
                               {pkg.priceLabel}
                             </div>
                             <div
-                              className="text-4xl sm:text-5xl font-extrabold tracking-[-1.5px] leading-none mt-1.5 tabular-nums"
+                              className="type-price mt-1.5"
                               style={{ color: 'var(--text-primary)' }}
                             >
                               {pkg.price}
@@ -1788,7 +1900,7 @@ export default function App() {
                               color: 'var(--color-accent)',
                             }}
                           >
-                            <MessageCircle className="w-5 h-5" />
+                            <span aria-hidden="true" className="whatsapp-icon w-5 h-5 shrink-0" />
                           </div>
                           <div className="min-w-0">
                             <div className="type-label uppercase opacity-80">
@@ -1925,7 +2037,7 @@ export default function App() {
                         {t('contact.successHeading')}
                       </h3>
                       <p
-                        className="type-body mt-3 max-w-md"
+                        className="type-body mt-4 max-w-md"
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {t('contact.successBodyBefore')}{' '}
@@ -1962,7 +2074,7 @@ export default function App() {
                             color: 'var(--accent-on-bg)',
                           }}
                         >
-                          <MessageCircle className="w-4 h-4" />
+                          <span aria-hidden="true" className="whatsapp-icon w-4 h-4 shrink-0" />
                           <span>{t('contact.successWhatsAppCta')}</span>
                         </GlowAnchor>
                       </div>
@@ -1992,7 +2104,7 @@ export default function App() {
                           {t('contact.formHeading')}
                         </h3>
                         <p
-                          className="type-caption mt-1.5"
+                          className="type-caption mt-4"
                           style={{ color: 'var(--text-secondary)' }}
                         >
                           {t('contact.formSubtitle')}
@@ -2025,7 +2137,7 @@ export default function App() {
                               }
                             }}
                             placeholder={t('contact.placeholderName')}
-                            className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
+                            className="w-full px-4 min-h-[48px] rounded-xl type-input interactive-hover"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
                               color: 'var(--text-primary)',
@@ -2070,7 +2182,7 @@ export default function App() {
                               }
                             }}
                             placeholder={t('contact.placeholderEmail')}
-                            className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
+                            className="w-full px-4 min-h-[48px] rounded-xl type-input interactive-hover"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
                               color: 'var(--text-primary)',
@@ -2108,7 +2220,7 @@ export default function App() {
                             onChange={(e) =>
                               setFormState({ ...formState, serviceId: e.target.value })
                             }
-                            className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
+                            className="w-full px-4 min-h-[48px] rounded-xl type-input interactive-hover"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
                               color: 'var(--text-primary)',
@@ -2142,7 +2254,7 @@ export default function App() {
                                 budgetId: e.target.value as 'starter' | 'growth' | 'premium',
                               })
                             }
-                            className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
+                            className="w-full px-4 min-h-[48px] rounded-xl type-input interactive-hover"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
                               color: 'var(--text-primary)',
@@ -2183,7 +2295,7 @@ export default function App() {
                             }
                           }}
                           placeholder={t('contact.placeholderMessage')}
-                          className="w-full p-4 rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
+                          className="w-full p-4 rounded-xl type-input interactive-hover"
                           style={{
                             backgroundColor: 'var(--bg-section-alt)',
                             color: 'var(--text-primary)',
@@ -2248,7 +2360,7 @@ export default function App() {
                   e.preventDefault();
                   scrollToSection('hero');
                 }}
-                className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-[-0.5px] min-h-[44px] interactive-hover interactive-press"
+                className="inline-flex items-center gap-2 type-wordmark min-h-[44px] interactive-hover interactive-press"
                 style={{ color: 'var(--text-primary)' }}
               >
                 <span>{profile.wordmark.replace('.', '')}</span>
@@ -2380,7 +2492,7 @@ export default function App() {
 
               <div>
                 <h4
-                  className="type-h4 mb-2"
+                  className="type-h4 mb-4"
                   style={{ color: 'var(--accent-text)' }}
                 >
                   {t('work.modalOverview')}
@@ -2395,7 +2507,7 @@ export default function App() {
 
               <div>
                 <h4
-                  className="type-h4 mb-3"
+                  className="type-h4 mb-4"
                   style={{ color: 'var(--accent-text)' }}
                 >
                   {t('work.modalDeliverables')}
@@ -2423,7 +2535,7 @@ export default function App() {
 
               <div>
                 <h4
-                  className="type-h4 mb-3"
+                  className="type-h4 mb-4"
                   style={{ color: 'var(--accent-text)' }}
                 >
                   {t('work.modalPalette')}
@@ -2559,7 +2671,7 @@ export default function App() {
 
               <div>
                 <h4
-                  className="type-h4 mb-3"
+                  className="type-h4 mb-4"
                   style={{ color: 'var(--accent-text)' }}
                 >
                   {t('services.modalIncluded')}

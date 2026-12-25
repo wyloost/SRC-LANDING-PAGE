@@ -1,10 +1,10 @@
 {
   "seo": {
-    "title": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
-    "description": "Portofolio pribadi Iskhak Abdul Latif (shakdsgn), seorang Graphic Designer & Visual Artist independen yang berfokus pada brand identity, packaging, sistem visual, dan digital art.",
-    "ogTitle": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
+    "title": "SHAKDSGN. — Graphic Designer & Visual Artist",
+    "description": "Portofolio pribadi shakdsgn, seorang Graphic Designer & Visual Artist independen yang berfokus pada brand identity, packaging, sistem visual, dan digital art.",
+    "ogTitle": "SHAKDSGN. — Graphic Designer & Visual Artist",
     "ogDescription": "Saya merancang brand identity yang membuat brand Anda tak terlupakan. Branding, packaging, sistem visual, dan digital art.",
-    "ogImageAlt": "Foto profil Iskhak Abdul Latif — Graphic Designer & Visual Artist",
+    "ogImageAlt": "Foto profil shakdsgn — Graphic Designer & Visual Artist",
     "notFoundTitle": "Halaman Tidak Ditemukan — SHAKDSGN.",
     "notFoundDescription": "Halaman yang Anda cari tidak dapat ditemukan."
   },
@@ -13,7 +13,7 @@
     "switchToDark": "Ganti ke mode gelap"
   },
   "langSwitcher": {
-    "groupLabel": "Pilihan bahasa",
+    "groupLabel": "Ubah bahasa",
     "switchToEn": "Ganti bahasa ke Inggris",
     "switchToId": "Ganti bahasa ke Indonesia",
     "en": "EN",
@@ -37,17 +37,23 @@
     "ariaLabel": "Daftar Bidang Keahlian"
   },
   "hero": {
-    "headlineBefore": "Saya Merancang",
-    "headlineHighlight1": "Brand Identity",
-    "headlineMiddle": "yang Membuat Brand",
-    "headlineHighlight2": "Tak Terlupakan.",
+    "headlineLine1": "Saya Merancang Identitas",
+    "headlineLine2": "yang Membuat Brand",
+    "headlineLine3": "Tak Terlupakan.",
+    "typingLabel": "Berfokus pada",
+    "typingRoles": [
+      "Brand Identity",
+      "Logo Systems",
+      "Packaging",
+      "Digital Art"
+    ],
     "subtitle": "Berfokus pada brand identity yang berkarakter, logo, sistem branding menyeluruh, dan digital artwork modern. Saya membantu founder visioner dan studio kreatif tampil menonjol melalui eksekusi presisi dan kejelasan visual.",
     "ctaPrimary": "Lihat Karya Saya",
     "ctaSecondary": "Mari Berkolaborasi",
     "portraitAlt": "Foto profil {{name}} — Graphic Designer & Visual Artist",
-    "cardRole": "Creative Designer",
-    "cardQuarter": "Q4 / 2026",
-    "cardStatus": "Tersedia untuk Proyek · Menerima Brief Klien"
+    "chipBrandIdentity": "Brand Identity",
+    "chipAvailable": "Tersedia untuk Proyek",
+    "socialAriaLabel": "Tautan portofolio dan media sosial"
   },
   "about": {
     "heading": "Tentang Saya",

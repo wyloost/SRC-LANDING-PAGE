@@ -1,10 +1,10 @@
 {
   "seo": {
-    "title": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
-    "description": "Personal portfolio of Iskhak Abdul Latif (shakdsgn), an independent Graphic Designer & Visual Artist specializing in brand identities, packaging, visual systems, and digital art.",
-    "ogTitle": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
+    "title": "SHAKDSGN. — Graphic Designer & Visual Artist",
+    "description": "Personal portfolio of shakdsgn, an independent Graphic Designer & Visual Artist specializing in brand identities, packaging, visual systems, and digital art.",
+    "ogTitle": "SHAKDSGN. — Graphic Designer & Visual Artist",
     "ogDescription": "I craft visual identities that make brands unforgettable. Brand identity, packaging, visual systems, and digital art.",
-    "ogImageAlt": "Portrait of Iskhak Abdul Latif — Graphic Designer & Visual Artist",
+    "ogImageAlt": "Portrait of shakdsgn — Graphic Designer & Visual Artist",
     "notFoundTitle": "Page Not Found — SHAKDSGN.",
     "notFoundDescription": "The page you are looking for could not be found."
   },
@@ -13,7 +13,7 @@
     "switchToDark": "Switch to dark mode"
   },
   "langSwitcher": {
-    "groupLabel": "Language selection",
+    "groupLabel": "Change language",
     "switchToEn": "Switch language to English",
     "switchToId": "Switch language to Indonesian",
     "en": "EN",
@@ -37,17 +37,23 @@
     "ariaLabel": "Discipline Marquee"
   },
   "hero": {
-    "headlineBefore": "I Craft",
-    "headlineHighlight1": "Visual Identities",
-    "headlineMiddle": "That Make Brands",
-    "headlineHighlight2": "Unforgettable.",
+    "headlineLine1": "I Craft Visual Identities",
+    "headlineLine2": "That Make Brands",
+    "headlineLine3": "Unforgettable.",
+    "typingLabel": "Specialized in",
+    "typingRoles": [
+      "Brand Identity",
+      "Logo Systems",
+      "Packaging",
+      "Digital Art"
+    ],
     "subtitle": "Specializing in distinctive visual identities, logos, comprehensive branding systems, and modern digital artwork. I help visionary founders and creative studios stand out with disciplined craft and visual clarity.",
     "ctaPrimary": "Explore My Work",
     "ctaSecondary": "Let's Collaborate",
     "portraitAlt": "Portrait of {{name}} — Graphic Designer & Visual Artist",
-    "cardRole": "Creative Designer",
-    "cardQuarter": "Q4 / 2026",
-    "cardStatus": "Available for Projects · Accepting Client Briefs"
+    "chipBrandIdentity": "Brand Identity",
+    "chipAvailable": "Available for Projects",
+    "socialAriaLabel": "Portfolio and social links"
   },
   "about": {
     "heading": "About Me",
