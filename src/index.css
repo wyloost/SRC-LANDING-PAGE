@@ -1,0 +1,640 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   1. DESIGN TOKENS — COLORS & TYPOGRAPHY SYSTEM
+   Colors strictly derived from #62e4a4, #23363a, #f2f2f2
+   Typography exclusively Plus Jakarta Sans (weights 400, 500, 600, 700, 800)
+   ========================================================================== */
+:root {
+  /* Core Palette Anchors */
+  --color-accent: #62e4a4;
+  --color-dark: #23363a;
+  --color-light: #f2f2f2;
+
+  /* Light Mode Semantic Tokens (WCAG AA >= 4.5:1) */
+  --bg-page: var(--color-light);
+  --bg-section-alt: color-mix(in srgb, var(--color-light) 94%, var(--color-dark));
+  --bg-surface: color-mix(in srgb, var(--color-light) 45%, #ffffff);
+  --bg-surface-deep: color-mix(in srgb, var(--color-light) 88%, var(--color-dark));
+  --bg-header: color-mix(in srgb, var(--color-light) 88%, transparent);
+
+  --text-primary: var(--color-dark);
+  --text-secondary: color-mix(in srgb, var(--color-dark) 82%, var(--color-light));
+
+  --border-subtle: color-mix(in srgb, var(--color-dark) 16%, transparent);
+  --border-strong: color-mix(in srgb, var(--color-dark) 30%, transparent);
+
+  --accent-bg: var(--color-accent);
+  --accent-on-bg: var(--color-dark);
+  --accent-text: color-mix(in srgb, var(--color-dark) 78%, var(--color-accent));
+  --accent-soft: color-mix(in srgb, var(--color-accent) 26%, var(--color-light));
+  --accent-border: color-mix(in srgb, var(--color-dark) 26%, var(--color-accent));
+
+  /* Light Mode Edge Glow & Portrait Backdrop */
+  --glow-color: color-mix(in srgb, var(--color-accent) 72%, var(--color-dark));
+  --glow-shadow: color-mix(in srgb, var(--color-accent) 22%, transparent);
+  --glow-active-opacity: 0.78;
+  --backdrop-scrim: color-mix(in srgb, var(--color-dark) 62%, transparent);
+  --portrait-backdrop: radial-gradient(
+    circle at 50% 38%,
+    color-mix(in srgb, var(--color-accent) 18%, var(--color-light)) 0%,
+    color-mix(in srgb, var(--color-dark) 14%, var(--color-light)) 100%
+  );
+
+  /* Primary Font Family (Plus Jakarta Sans exclusively) */
+  --font-primary: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Font Weight System */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-extrabold: 800;
+
+  /* Responsive Fluid Type Scale (clamp) */
+  --text-h1: clamp(2.25rem, 1.4rem + 3.8vw, 4.625rem);      /* 36px mobile -> 71-74px desktop */
+  --text-h2: clamp(1.875rem, 1.45rem + 1.8vw, 2.875rem);   /* 30px mobile -> 46px desktop */
+  --text-h3: clamp(1.375rem, 1.28rem + 0.42vw, 1.6875rem); /* 22px mobile -> 26-27px desktop */
+  --text-h4: clamp(1.125rem, 1.08rem + 0.18vw, 1.25rem);   /* 18px mobile -> 20px desktop */
+  --text-subtitle: clamp(1rem, 0.92rem + 0.35vw, 1.25rem); /* 16px mobile -> 19-20px desktop */
+  --text-body: clamp(0.9375rem, 0.88rem + 0.24vw, 1.0625rem); /* 15px mobile -> 17px desktop */
+  --text-nav: clamp(0.875rem, 0.82rem + 0.25vw, 1.0625rem); /* 14px mobile -> 16-17px desktop */
+  --text-button: clamp(0.875rem, 0.84rem + 0.14vw, 1rem);  /* 14px mobile -> 15-16px desktop */
+  --text-caption: clamp(0.75rem, 0.72rem + 0.12vw, 0.875rem); /* 12px mobile -> 13-14px desktop */
+
+  /* Line Height System */
+  --lh-h1: 1.05;
+  --lh-h2: 1.15;
+  --lh-h3: 1.25;
+  --lh-h4: 1.3;
+  --lh-subtitle: 1.5;
+  --lh-body: 1.7;
+  --lh-caption: 1.45;
+
+  /* Letter Spacing System */
+  --ls-h1: -1.25px;
+  --ls-h2: -0.75px;
+  --ls-h3: -0.5px;
+  --ls-h4: -0.25px;
+  --ls-body: 0px;
+  --ls-nav: 0px;
+  --ls-button: -0.2px;
+
+  /* 8px Spacing Scale */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-96: 96px;
+  --space-128: 128px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+
+  /* Animation Timings */
+  --ease-hover-in: cubic-bezier(0, 0, 0.2, 1);
+  --ease-hover-out: cubic-bezier(0.4, 0, 1, 1);
+  --ease-scroll: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --ls-h1: -2px;
+    --ls-h2: -1px;
+  }
+}
+
+.dark {
+  /* Dark Mode Semantic Tokens (WCAG AA >= 4.5:1) */
+  --bg-page: var(--color-dark);
+  --bg-section-alt: color-mix(in srgb, var(--color-dark) 84%, #000000);
+  --bg-surface: color-mix(in srgb, var(--color-dark) 90%, #000000);
+  --bg-surface-deep: color-mix(in srgb, var(--color-dark) 78%, #000000);
+  --bg-header: color-mix(in srgb, var(--color-dark) 90%, transparent);
+
+  --text-primary: var(--color-light);
+  --text-secondary: color-mix(in srgb, var(--color-light) 80%, var(--color-dark));
+
+  --border-subtle: color-mix(in srgb, var(--color-light) 15%, transparent);
+  --border-strong: color-mix(in srgb, var(--color-light) 28%, transparent);
+
+  --accent-bg: var(--color-accent);
+  --accent-on-bg: var(--color-dark);
+  --accent-text: var(--color-accent);
+  --accent-soft: color-mix(in srgb, var(--color-accent) 16%, var(--color-dark));
+  --accent-border: color-mix(in srgb, var(--color-accent) 45%, transparent);
+
+  /* Dark Mode Edge Glow & Portrait Backdrop */
+  --glow-color: var(--color-accent);
+  --glow-shadow: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  --glow-active-opacity: 0.98;
+  --backdrop-scrim: color-mix(in srgb, var(--color-dark) 82%, #000000);
+  --portrait-backdrop: radial-gradient(
+    circle at 50% 38%,
+    color-mix(in srgb, var(--color-accent) 14%, var(--color-dark)) 0%,
+    color-mix(in srgb, var(--color-dark) 78%, #000000) 100%
+  );
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+/* ==========================================================================
+   2. BASE & THEME TRANSITIONS
+   ========================================================================== */
+html {
+  font-family: var(--font-primary);
+  font-weight: var(--fw-regular);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 260ms var(--ease-hover-in), color 260ms var(--ease-hover-in);
+}
+
+body {
+  font-family: var(--font-primary);
+  font-weight: var(--fw-regular);
+  font-size: var(--text-body);
+  line-height: var(--lh-body);
+  letter-spacing: var(--ls-body);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  overflow-x: clip;
+  transition: background-color 260ms var(--ease-hover-in), color 260ms var(--ease-hover-in);
+}
+
+.theme-surface {
+  transition:
+    background-color 260ms var(--ease-hover-in),
+    color 260ms var(--ease-hover-in),
+    border-color 260ms var(--ease-hover-in);
+}
+
+h1, h2, h3, h4, h5, h6, button, input, select, textarea, a, span, p {
+  font-family: var(--font-primary);
+}
+
+::selection {
+  background-color: var(--accent-bg);
+  color: var(--accent-on-bg);
+}
+
+/* ==========================================================================
+   3. REUSABLE TYPOGRAPHY HIERARCHY & 8px LAYOUT CONTAINERS
+   ========================================================================== */
+.type-h1 {
+  font-size: var(--text-h1);
+  font-weight: var(--fw-extrabold);
+  line-height: var(--lh-h1);
+  letter-spacing: var(--ls-h1);
+}
+
+.type-h2 {
+  font-size: var(--text-h2);
+  font-weight: var(--fw-extrabold);
+  line-height: var(--lh-h2);
+  letter-spacing: var(--ls-h2);
+}
+
+.type-h3 {
+  font-size: var(--text-h3);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-h3);
+  letter-spacing: var(--ls-h3);
+}
+
+.type-h4 {
+  font-size: var(--text-h4);
+  font-weight: var(--fw-bold);
+  line-height: var(--lh-h4);
+  letter-spacing: var(--ls-h4);
+}
+
+.type-subtitle {
+  font-size: var(--text-subtitle);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-subtitle);
+  letter-spacing: var(--ls-body);
+  max-width: 60ch;
+}
+
+.type-body {
+  font-size: var(--text-body);
+  font-weight: var(--fw-regular);
+  line-height: var(--lh-body);
+  letter-spacing: var(--ls-body);
+  max-width: 66ch;
+}
+
+.type-nav {
+  font-size: var(--text-nav);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-nav);
+}
+
+.type-button {
+  font-size: var(--text-button);
+  font-weight: var(--fw-bold);
+  letter-spacing: var(--ls-button);
+}
+
+.type-caption {
+  font-size: var(--text-caption);
+  font-weight: var(--fw-medium);
+  line-height: var(--lh-caption);
+  letter-spacing: 0px;
+}
+
+.type-label {
+  font-size: var(--text-caption);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-caption);
+  letter-spacing: 0.04em;
+}
+
+.site-container {
+  width: 100%;
+  max-width: 1280px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: var(--space-16);
+  padding-right: var(--space-16);
+}
+
+@media (min-width: 640px) {
+  .site-container {
+    padding-left: var(--space-24);
+    padding-right: var(--space-24);
+  }
+}
+
+@media (min-width: 768px) {
+  .site-container {
+    padding-left: var(--space-32);
+    padding-right: var(--space-32);
+  }
+}
+
+@media (min-width: 1024px) {
+  .site-container {
+    padding-left: var(--space-48);
+    padding-right: var(--space-48);
+  }
+}
+
+@media (min-width: 1280px) {
+  .site-container {
+    padding-left: var(--space-64);
+    padding-right: var(--space-64);
+  }
+}
+
+.section-space {
+  padding-top: var(--space-48);
+  padding-bottom: var(--space-48);
+}
+
+@media (min-width: 768px) {
+  .section-space {
+    padding-top: 72px;
+    padding-bottom: 72px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .section-space {
+    padding-top: var(--space-96);
+    padding-bottom: var(--space-96);
+  }
+}
+
+@media (min-width: 1280px) {
+  .section-space {
+    padding-top: 112px;
+    padding-bottom: 112px;
+  }
+}
+
+/* ==========================================================================
+   4. HOVER, POINTER, CLICK & FOCUS INTERACTIONS
+   ========================================================================== */
+a,
+button,
+[role="button"],
+select,
+summary {
+  cursor: pointer;
+}
+
+/* Accessible focus-visible ring in accent hue (both Light and Dark modes) */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 3px;
+}
+
+/* Base smooth transition (ease-in on leave, switches to ease-out on hover) */
+.interactive-hover {
+  transition-property: transform, opacity, background-color, border-color, color, box-shadow;
+  transition-duration: 240ms;
+  transition-timing-function: var(--ease-hover-out);
+}
+
+/* Hover lift & scale ONLY on devices with true pointer hover capability */
+@media (hover: hover) and (pointer: fine) {
+  .interactive-hover:hover,
+  .interactive-hover:focus-visible {
+    transition-timing-function: var(--ease-hover-in);
+  }
+
+  .interactive-lift:hover {
+    transform: translateY(-3px);
+  }
+
+  .interactive-scale:hover {
+    transform: scale(1.02);
+  }
+}
+
+/* Tactile press feedback on click/tap across all devices */
+.interactive-press:active,
+.interactive-lift:active,
+.interactive-scale:active {
+  transform: scale(0.975);
+  transition-duration: 120ms;
+  transition-timing-function: var(--ease-hover-in);
+}
+
+/* Navbar Link Sliding Underline Indicator (left -> right) */
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: var(--text-nav);
+  font-weight: var(--fw-semibold);
+  letter-spacing: var(--ls-nav);
+  color: var(--text-secondary);
+  transition: color 240ms var(--ease-hover-out);
+}
+
+.nav-link::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 8px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: var(--accent-text);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 250ms var(--ease-hover-out), opacity 250ms var(--ease-hover-out);
+  opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-link:hover {
+    color: var(--text-primary);
+    transition-timing-function: var(--ease-hover-in);
+  }
+
+  .nav-link:hover::after {
+    transform: scaleX(1);
+    opacity: 1;
+    transition-timing-function: var(--ease-hover-in);
+  }
+}
+
+.nav-link.is-active {
+  color: var(--accent-text);
+}
+
+.nav-link.is-active::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+.nav-link:active {
+  transform: scale(0.975);
+}
+
+/* ==========================================================================
+   5. CURSOR-FOLLOWING EDGE GLOW (<GlowCard> & .glow-control)
+   Border-only masked radial gradient tracking --mx and --my via rAF
+   ========================================================================== */
+.glow-card {
+  position: relative;
+  isolation: isolate;
+  --mx: 50%;
+  --my: 50%;
+  --glow-size: 260px;
+  transition:
+    transform 240ms var(--ease-hover-out),
+    box-shadow 260ms var(--ease-hover-out),
+    background-color 260ms var(--ease-hover-in),
+    border-color 260ms var(--ease-hover-out),
+    color 260ms var(--ease-hover-in);
+}
+
+.glow-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: radial-gradient(
+    var(--glow-size) circle at var(--mx) var(--my),
+    var(--glow-color),
+    transparent 68%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 260ms var(--ease-hover-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glow-card:hover {
+    transition-timing-function: var(--ease-hover-in);
+    box-shadow: 0 14px 36px -14px var(--glow-shadow);
+  }
+
+  .glow-card:hover::before,
+  .glow-card:focus-visible::before {
+    opacity: var(--glow-active-opacity);
+    transition-timing-function: var(--ease-hover-in);
+  }
+}
+
+/* Compact Edge-Glow for Buttons, Chips & Theme Toggle */
+.glow-control {
+  position: relative;
+  isolation: isolate;
+  --mx: 50%;
+  --my: 50%;
+  transition:
+    transform 220ms var(--ease-hover-out),
+    box-shadow 240ms var(--ease-hover-out),
+    background-color 240ms var(--ease-hover-in),
+    border-color 240ms var(--ease-hover-out),
+    color 240ms var(--ease-hover-in);
+}
+
+.glow-control::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(
+    140px circle at var(--mx) var(--my),
+    var(--glow-color),
+    transparent 70%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  transition: opacity 240ms var(--ease-hover-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glow-control:hover {
+    transform: translateY(-2px) scale(1.02);
+    box-shadow: 0 10px 24px -10px var(--glow-shadow);
+    transition-timing-function: var(--ease-hover-in);
+  }
+
+  .glow-control:hover::before,
+  .glow-control:focus-visible::before {
+    opacity: var(--glow-active-opacity);
+    transition-timing-function: var(--ease-hover-in);
+  }
+}
+
+.glow-control:active {
+  transform: scale(0.975);
+  transition-duration: 120ms;
+}
+
+/* Disable pointer glow visuals on touchscreens */
+@media (hover: none), (pointer: coarse) {
+  .glow-card::before,
+  .glow-control::before {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   6. SCROLL REVEAL & MARQUEE
+   ========================================================================== */
+.reveal-item {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 650ms var(--ease-scroll), transform 650ms var(--ease-scroll);
+  will-change: opacity, transform;
+}
+
+.reveal-item.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Adaptive Accent Headline Highlight (Contrast-Safe in Light & Dark Modes) */
+.text-gradient-accent {
+  color: var(--accent-text);
+  background: none;
+  display: inline;
+}
+
+.dark .text-gradient-accent {
+  color: var(--color-accent);
+}
+
+@keyframes marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: marquee 28s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* ==========================================================================
+   7. ACCESSIBILITY: REDUCED MOTION
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .reveal-item {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .animate-marquee {
+    animation: none;
+  }
+
+  .glow-card::before,
+  .glow-control::before {
+    display: none;
+  }
+}
