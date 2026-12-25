@@ -3,56 +3,60 @@ import React, { useEffect, useRef } from 'react';
 /**
  * Reusable pointer-tracking hook that mutates --mx and --my directly on the
  * DOM element inside requestAnimationFrame (zero React re-renders).
+ * Tracks all non-touch pointers (mouse/pen) reliably across desktop,
+ * hybrid touchscreen laptops, and embedded preview iframes.
  */
 export function usePointerGlow<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
   const rafRef = useRef<number | null>(null);
-  const canTrackRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const evaluateCapability = () => {
-      const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      canTrackRef.current = finePointer && !reducedMotion;
-    };
-
-    evaluateCapability();
-    const pointerMq = window.matchMedia('(hover: hover) and (pointer: fine)');
-    const motionMq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    pointerMq.addEventListener?.('change', evaluateCapability);
-    motionMq.addEventListener?.('change', evaluateCapability);
-
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
       }
-      pointerMq.removeEventListener?.('change', evaluateCapability);
-      motionMq.removeEventListener?.('change', evaluateCapability);
     };
   }, []);
 
-  const handlePointerMove = (e: React.PointerEvent<T>) => {
-    if (!canTrackRef.current || e.pointerType === 'touch') return;
+  const updatePointerCoords = (e: React.PointerEvent<T>, immediate = false) => {
+    if (e.pointerType === 'touch') return;
     const node = ref.current;
     if (!node) return;
 
     const clientX = e.clientX;
     const clientY = e.clientY;
 
-    if (rafRef.current !== null) {
-      cancelAnimationFrame(rafRef.current);
-    }
-
-    rafRef.current = requestAnimationFrame(() => {
+    const apply = () => {
       const rect = node.getBoundingClientRect();
       node.style.setProperty('--mx', `${clientX - rect.left}px`);
       node.style.setProperty('--my', `${clientY - rect.top}px`);
       rafRef.current = null;
-    });
+    };
+
+    if (immediate) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      apply();
+      return;
+    }
+
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+    }
+
+    rafRef.current = requestAnimationFrame(apply);
   };
 
-  return { ref, handlePointerMove };
+  const handlePointerEnter = (e: React.PointerEvent<T>) => {
+    updatePointerCoords(e, true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<T>) => {
+    updatePointerCoords(e, false);
+  };
+
+  return { ref, handlePointerEnter, handlePointerMove };
 }
 
 export interface GlowCardProps extends React.HTMLAttributes<HTMLElement> {
@@ -69,10 +73,11 @@ export function GlowCard({
   interactive = true,
   glowSize,
   style,
+  onPointerEnter,
   onPointerMove,
   ...rest
 }: GlowCardProps) {
-  const { ref, handlePointerMove } = usePointerGlow<HTMLElement>();
+  const { ref, handlePointerEnter, handlePointerMove } = usePointerGlow<HTMLElement>();
 
   const mergedStyle: React.CSSProperties = glowSize
     ? ({ ...style, '--glow-size': `${glowSize}px` } as React.CSSProperties)
@@ -84,6 +89,10 @@ export function GlowCard({
 
   const sharedProps = {
     ref: ref as React.RefObject<never>,
+    onPointerEnter: (e: React.PointerEvent<HTMLElement>) => {
+      handlePointerEnter(e);
+      onPointerEnter?.(e);
+    },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
       handlePointerMove(e);
       onPointerMove?.(e);
@@ -109,14 +118,19 @@ export interface GlowButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 export function GlowButton({
   children,
   className = '',
+  onPointerEnter,
   onPointerMove,
   ...rest
 }: GlowButtonProps) {
-  const { ref, handlePointerMove } = usePointerGlow<HTMLButtonElement>();
+  const { ref, handlePointerEnter, handlePointerMove } = usePointerGlow<HTMLButtonElement>();
 
   return (
     <button
       ref={ref}
+      onPointerEnter={(e) => {
+        handlePointerEnter(e);
+        onPointerEnter?.(e);
+      }}
       onPointerMove={(e) => {
         handlePointerMove(e);
         onPointerMove?.(e);
@@ -136,14 +150,19 @@ export interface GlowAnchorProps extends React.AnchorHTMLAttributes<HTMLAnchorEl
 export function GlowAnchor({
   children,
   className = '',
+  onPointerEnter,
   onPointerMove,
   ...rest
 }: GlowAnchorProps) {
-  const { ref, handlePointerMove } = usePointerGlow<HTMLAnchorElement>();
+  const { ref, handlePointerEnter, handlePointerMove } = usePointerGlow<HTMLAnchorElement>();
 
   return (
     <a
       ref={ref}
+      onPointerEnter={(e) => {
+        handlePointerEnter(e);
+        onPointerEnter?.(e);
+      }}
       onPointerMove={(e) => {
         handlePointerMove(e);
         onPointerMove?.(e);

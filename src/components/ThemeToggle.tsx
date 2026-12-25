@@ -6,7 +6,7 @@ import { usePointerGlow } from './GlowCard';
 export function ThemeToggle({ className = '' }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
-  const { ref, handlePointerMove } = usePointerGlow<HTMLButtonElement>();
+  const { ref, handlePointerEnter, handlePointerMove } = usePointerGlow<HTMLButtonElement>();
 
   useEffect(() => {
     setMounted(true);
@@ -33,6 +33,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       ref={ref}
       type="button"
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      onPointerEnter={handlePointerEnter}
       onPointerMove={handlePointerMove}
       aria-label={label}
       title={label}

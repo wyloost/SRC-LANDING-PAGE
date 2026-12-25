@@ -31,10 +31,12 @@
   --accent-soft: color-mix(in srgb, var(--color-accent) 26%, var(--color-light));
   --accent-border: color-mix(in srgb, var(--color-dark) 26%, var(--color-accent));
 
-  /* Light Mode Edge Glow & Portrait Backdrop */
-  --glow-color: color-mix(in srgb, var(--color-accent) 72%, var(--color-dark));
-  --glow-shadow: color-mix(in srgb, var(--color-accent) 22%, transparent);
-  --glow-active-opacity: 0.78;
+  /* Light Mode Edge Glow, Spotlight & Portrait Backdrop */
+  --glow-color: color-mix(in srgb, var(--color-accent) 76%, var(--color-dark));
+  --glow-spot: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  --glow-control-spot: color-mix(in srgb, var(--color-light) 38%, transparent);
+  --glow-shadow: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  --glow-active-opacity: 0.92;
   --backdrop-scrim: color-mix(in srgb, var(--color-dark) 62%, transparent);
   --portrait-backdrop: radial-gradient(
     circle at 50% 38%,
@@ -132,10 +134,12 @@
   --accent-soft: color-mix(in srgb, var(--color-accent) 16%, var(--color-dark));
   --accent-border: color-mix(in srgb, var(--color-accent) 45%, transparent);
 
-  /* Dark Mode Edge Glow & Portrait Backdrop */
+  /* Dark Mode Edge Glow, Spotlight & Portrait Backdrop */
   --glow-color: var(--color-accent);
-  --glow-shadow: color-mix(in srgb, var(--color-accent) 30%, transparent);
-  --glow-active-opacity: 0.98;
+  --glow-spot: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --glow-control-spot: color-mix(in srgb, var(--color-light) 26%, transparent);
+  --glow-shadow: color-mix(in srgb, var(--color-accent) 36%, transparent);
+  --glow-active-opacity: 1;
   --backdrop-scrim: color-mix(in srgb, var(--color-dark) 82%, #000000);
   --portrait-backdrop: radial-gradient(
     circle at 50% 38%,
@@ -304,8 +308,13 @@ h1, h2, h3, h4, h5, h6, button, input, select, textarea, a, span, p {
 }
 
 .section-space {
-  padding-top: var(--space-48);
-  padding-bottom: var(--space-48);
+  padding-top: 56px;
+  padding-bottom: 56px;
+}
+
+section[id],
+#inquiry-form {
+  scroll-margin-top: 88px;
 }
 
 @media (min-width: 768px) {
@@ -317,15 +326,15 @@ h1, h2, h3, h4, h5, h6, button, input, select, textarea, a, span, p {
 
 @media (min-width: 1024px) {
   .section-space {
-    padding-top: var(--space-96);
-    padding-bottom: var(--space-96);
+    padding-top: 88px;
+    padding-bottom: 88px;
   }
 }
 
 @media (min-width: 1280px) {
   .section-space {
-    padding-top: 112px;
-    padding-bottom: 112px;
+    padding-top: 104px;
+    padding-bottom: 104px;
   }
 }
 
@@ -358,19 +367,24 @@ textarea:focus-visible {
   transition-timing-function: var(--ease-hover-out);
 }
 
-/* Hover lift & scale ONLY on devices with true pointer hover capability */
-@media (hover: hover) and (pointer: fine) {
-  .interactive-hover:hover,
-  .interactive-hover:focus-visible {
-    transition-timing-function: var(--ease-hover-in);
-  }
+/* Hover lift & scale (disabled only on pure touch-only devices) */
+.interactive-hover:hover,
+.interactive-hover:focus-visible {
+  transition-timing-function: var(--ease-hover-in);
+}
 
-  .interactive-lift:hover {
-    transform: translateY(-3px);
-  }
+.interactive-lift:hover {
+  transform: translateY(-3px);
+}
 
+.interactive-scale:hover {
+  transform: scale(1.02);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .interactive-lift:hover,
   .interactive-scale:hover {
-    transform: scale(1.02);
+    transform: none;
   }
 }
 
@@ -413,16 +427,25 @@ textarea:focus-visible {
   opacity: 0;
 }
 
-@media (hover: hover) and (pointer: fine) {
+.nav-link:hover {
+  color: var(--text-primary);
+  transition-timing-function: var(--ease-hover-in);
+}
+
+.nav-link:hover::after {
+  transform: scaleX(1);
+  opacity: 1;
+  transition-timing-function: var(--ease-hover-in);
+}
+
+@media (hover: none) and (pointer: coarse) {
   .nav-link:hover {
-    color: var(--text-primary);
-    transition-timing-function: var(--ease-hover-in);
+    color: var(--text-secondary);
   }
 
   .nav-link:hover::after {
-    transform: scaleX(1);
-    opacity: 1;
-    transition-timing-function: var(--ease-hover-in);
+    transform: scaleX(0);
+    opacity: 0;
   }
 }
 
@@ -440,15 +463,15 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   5. CURSOR-FOLLOWING EDGE GLOW (<GlowCard> & .glow-control)
-   Border-only masked radial gradient tracking --mx and --my via rAF
+   5. CURSOR-FOLLOWING EDGE GLOW & SPOTLIGHT (<GlowCard> & .glow-control)
+   Border-only masked radial gradient + soft ambient spotlight tracking --mx/--my
    ========================================================================== */
 .glow-card {
   position: relative;
   isolation: isolate;
   --mx: 50%;
   --my: 50%;
-  --glow-size: 260px;
+  --glow-size: 280px;
   transition:
     transform 240ms var(--ease-hover-out),
     box-shadow 260ms var(--ease-hover-out),
@@ -457,19 +480,20 @@ textarea:focus-visible {
     color 260ms var(--ease-hover-in);
 }
 
+/* Crisp cursor-following border glow ring */
 .glow-card::before {
   content: "";
   position: absolute;
   inset: 0;
-  padding: 1.5px;
+  padding: 2px;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
   opacity: 0;
   background: radial-gradient(
     var(--glow-size) circle at var(--mx) var(--my),
     var(--glow-color),
-    transparent 68%
+    transparent 65%
   );
   -webkit-mask:
     linear-gradient(#fff 0 0) content-box,
@@ -479,26 +503,48 @@ textarea:focus-visible {
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  transition: opacity 260ms var(--ease-hover-out);
+  transition: opacity 220ms var(--ease-hover-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .glow-card:hover {
-    transition-timing-function: var(--ease-hover-in);
-    box-shadow: 0 14px 36px -14px var(--glow-shadow);
-  }
-
-  .glow-card:hover::before,
-  .glow-card:focus-visible::before {
-    opacity: var(--glow-active-opacity);
-    transition-timing-function: var(--ease-hover-in);
-  }
+/* Soft inner ambient cursor spotlight */
+.glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  background: radial-gradient(
+    calc(var(--glow-size) * 1.15) circle at var(--mx) var(--my),
+    var(--glow-spot),
+    transparent 68%
+  );
+  transition: opacity 240ms var(--ease-hover-out);
 }
 
-/* Compact Edge-Glow for Buttons, Chips & Theme Toggle */
+.glow-card:hover {
+  transition-timing-function: var(--ease-hover-in);
+  box-shadow: 0 16px 40px -14px var(--glow-shadow);
+}
+
+.glow-card:hover::before,
+.glow-card:focus-visible::before {
+  opacity: var(--glow-active-opacity);
+  transition-timing-function: var(--ease-hover-in);
+}
+
+.glow-card:hover::after,
+.glow-card:focus-visible::after {
+  opacity: 1;
+  transition-timing-function: var(--ease-hover-in);
+}
+
+/* Compact Edge-Glow + Specular Spotlight for Buttons, Chips & Theme Toggle */
 .glow-control {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
   --mx: 50%;
   --my: 50%;
   transition:
@@ -512,11 +558,11 @@ textarea:focus-visible {
 .glow-control::before {
   content: "";
   position: absolute;
-  inset: -1px;
+  inset: 0;
   padding: 1.5px;
   border-radius: inherit;
   pointer-events: none;
-  z-index: 1;
+  z-index: 2;
   opacity: 0;
   background: radial-gradient(
     140px circle at var(--mx) var(--my),
@@ -531,21 +577,41 @@ textarea:focus-visible {
     linear-gradient(#fff 0 0) content-box,
     linear-gradient(#fff 0 0);
   mask-composite: exclude;
-  transition: opacity 240ms var(--ease-hover-out);
+  transition: opacity 220ms var(--ease-hover-out);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .glow-control:hover {
-    transform: translateY(-2px) scale(1.02);
-    box-shadow: 0 10px 24px -10px var(--glow-shadow);
-    transition-timing-function: var(--ease-hover-in);
-  }
+.glow-control::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  background: radial-gradient(
+    120px circle at var(--mx) var(--my),
+    var(--glow-control-spot),
+    transparent 70%
+  );
+  transition: opacity 220ms var(--ease-hover-out);
+}
 
-  .glow-control:hover::before,
-  .glow-control:focus-visible::before {
-    opacity: var(--glow-active-opacity);
-    transition-timing-function: var(--ease-hover-in);
-  }
+.glow-control:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 10px 26px -10px var(--glow-shadow);
+  transition-timing-function: var(--ease-hover-in);
+}
+
+.glow-control:hover::before,
+.glow-control:focus-visible::before {
+  opacity: var(--glow-active-opacity);
+  transition-timing-function: var(--ease-hover-in);
+}
+
+.glow-control:hover::after,
+.glow-control:focus-visible::after {
+  opacity: 1;
+  transition-timing-function: var(--ease-hover-in);
 }
 
 .glow-control:active {
@@ -553,11 +619,19 @@ textarea:focus-visible {
   transition-duration: 120ms;
 }
 
-/* Disable pointer glow visuals on touchscreens */
-@media (hover: none), (pointer: coarse) {
+/* Disable pointer glow visuals strictly on pure touch-only devices */
+@media (hover: none) and (pointer: coarse) {
   .glow-card::before,
-  .glow-control::before {
+  .glow-card::after,
+  .glow-control::before,
+  .glow-control::after {
     display: none;
+  }
+
+  .glow-card:hover,
+  .glow-control:hover {
+    transform: none;
+    box-shadow: none;
   }
 }
 
@@ -579,12 +653,24 @@ textarea:focus-visible {
 /* Adaptive Accent Headline Highlight (Contrast-Safe in Light & Dark Modes) */
 .text-gradient-accent {
   color: var(--accent-text);
-  background: none;
+  background-image: linear-gradient(
+    135deg,
+    var(--accent-text) 0%,
+    color-mix(in srgb, var(--accent-text) 62%, var(--text-primary)) 100%
+  );
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
   display: inline;
 }
 
 .dark .text-gradient-accent {
   color: var(--color-accent);
+  background-image: linear-gradient(
+    135deg,
+    var(--color-accent) 0%,
+    color-mix(in srgb, var(--color-accent) 72%, var(--color-light)) 100%
+  );
 }
 
 @keyframes marquee {
@@ -633,8 +719,9 @@ textarea:focus-visible {
     animation: none;
   }
 
-  .glow-card::before,
-  .glow-control::before {
-    display: none;
+  .interactive-lift:hover,
+  .interactive-scale:hover,
+  .glow-control:hover {
+    transform: none;
   }
 }

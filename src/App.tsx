@@ -20,10 +20,11 @@ import {
   MessageCircle,
   Mail,
   Send,
-  Sliders,
   CheckCircle2,
   ChevronUp,
   AlertCircle,
+  Award,
+  Clock,
 } from 'lucide-react';
 import {
   DESIGNER_PROFILE,
@@ -33,6 +34,7 @@ import {
   SERVICES,
   PROJECTS,
   PROCESS_STEPS,
+  PRICING_PACKAGES,
   type Project,
   type Service,
   type ResponsiveImageAsset,
@@ -85,7 +87,7 @@ function Reveal({
           }
         });
       },
-      { threshold: 0.1, rootMargin: '0px 0px -32px 0px' }
+      { threshold: 0.01, rootMargin: '0px 0px -16px 0px' }
     );
 
     observer.observe(node);
@@ -188,18 +190,29 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [showGuideModal, setShowGuideModal] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const [heroImgSrc, setHeroImgSrc] = useState<string>(
     DESIGNER_PROFILE.portrait || PORTFOLIO_IMAGES.portraitAsset.fallback
   );
 
+  const heroFallbackIdxRef = useRef<number>(0);
+  const copyTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     if (DESIGNER_PROFILE.portrait) {
+      heroFallbackIdxRef.current = 0;
       setHeroImgSrc(DESIGNER_PROFILE.portrait);
     }
   }, [DESIGNER_PROFILE.portrait]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Track active section in navbar via IntersectionObserver
   useEffect(() => {
@@ -220,25 +233,36 @@ export default function App() {
           setActiveSection(visibleEntries[0].target.id);
         }
       },
-      { threshold: [0.25, 0.5], rootMargin: '-80px 0px -35% 0px' }
+      { threshold: [0.2, 0.45], rootMargin: '-88px 0px -35% 0px' }
     );
 
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
   }, []);
 
-  // Close open modals with Escape key
+  // Close open modals with Escape key & lock background scroll when open
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (selectedProject) setSelectedProject(null);
       else if (selectedService) setSelectedService(null);
-      else if (showGuideModal) setShowGuideModal(false);
       else if (mobileMenuOpen) setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedProject, selectedService, showGuideModal, mobileMenuOpen]);
+  }, [selectedProject, selectedService, mobileMenuOpen]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const hasModal = Boolean(selectedProject || selectedService);
+    const previousOverflow = document.body.style.overflow;
+    if (hasModal) {
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [selectedProject, selectedService]);
 
   const handleHeroImgError = () => {
     const fallbacks = [
@@ -246,10 +270,13 @@ export default function App() {
       '/images/profile-portrait-800.webp',
       '/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png',
     ];
-    const currentIndex = fallbacks.indexOf(heroImgSrc);
-    const nextFallback = fallbacks[currentIndex + 1] || fallbacks[0];
-    if (nextFallback && nextFallback !== heroImgSrc) {
-      setHeroImgSrc(nextFallback);
+    while (heroFallbackIdxRef.current < fallbacks.length) {
+      const candidate = fallbacks[heroFallbackIdxRef.current];
+      heroFallbackIdxRef.current += 1;
+      if (candidate && candidate !== heroImgSrc) {
+        setHeroImgSrc(candidate);
+        return;
+      }
     }
   };
 
@@ -257,8 +284,8 @@ export default function App() {
   const [formState, setFormState] = useState({
     name: '',
     email: '',
-    serviceType: 'Brand Identity Design',
-    budget: '$5,000 - $10,000',
+    serviceType: SERVICES[0]?.title || 'Brand Identity Design',
+    budget: PRICING_PACKAGES[1]?.budgetOption || 'Growth — Starting from $189',
     message: '',
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -271,14 +298,38 @@ export default function App() {
       ? PROJECTS
       : PROJECTS.filter((p) => p.category === activeCategory);
 
+  const markCopied = () => {
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    setCopiedEmail(true);
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedEmail(false);
+      copyTimerRef.current = null;
+    }, 2000);
+  };
+
   const handleCopyEmail = async () => {
     try {
       await navigator.clipboard.writeText(DESIGNER_PROFILE.email);
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2000);
+      markCopied();
+      return;
     } catch {
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2000);
+      // Fallback for restricted iframe clipboard permissions
+    }
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = DESIGNER_PROFILE.email;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      if (ok) markCopied();
+    } catch {
+      // Clipboard unavailable
     }
   };
 
@@ -410,24 +461,9 @@ export default function App() {
             })}
           </nav>
 
-          {/* Action Area: Theme Toggle, Config Guide, WhatsApp Button & Mobile Toggle */}
+          {/* Action Area: Theme Toggle, WhatsApp Button & Mobile Toggle */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <ThemeToggle />
-
-            <GlowButton
-              type="button"
-              onClick={() => setShowGuideModal(true)}
-              className="hidden xl:inline-flex items-center gap-2 px-4 min-h-[44px] rounded-full type-button whitespace-nowrap shrink-0"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-              title="View customization reference"
-            >
-              <Sliders className="w-4 h-4" style={{ color: 'var(--accent-text)' }} />
-              <span>Config Guide</span>
-            </GlowButton>
 
             <GlowAnchor
               href={DESIGNER_PROFILE.whatsappUrl}
@@ -506,22 +542,6 @@ export default function App() {
                   <MessageCircle className="w-4 h-4" />
                   <span>Chat on WhatsApp</span>
                 </GlowAnchor>
-                <GlowButton
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setShowGuideModal(true);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 px-6 min-h-[44px] rounded-xl type-button"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--border-subtle)',
-                  }}
-                >
-                  <Sliders className="w-4 h-4" style={{ color: 'var(--accent-text)' }} />
-                  <span>Customization Guide</span>
-                </GlowButton>
               </div>
             </nav>
           </div>
@@ -543,7 +563,7 @@ export default function App() {
               {/* Left Column: Eyebrow, Headline, Value Prop & Actions */}
               <div className="md:col-span-7 flex flex-col justify-center">
                 <div
-                  className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.12em] mb-6 w-fit theme-surface"
+                  className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug mb-6 max-w-full w-fit theme-surface"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     border: '1px solid var(--accent-border)',
@@ -586,7 +606,7 @@ export default function App() {
                       border: '1px solid var(--accent-border)',
                     }}
                   >
-                    <span>shakdsgn</span>
+                    <span>Explore My Work</span>
                     <ArrowRight className="w-4 h-4" />
                   </GlowButton>
                   <GlowButton
@@ -746,7 +766,7 @@ export default function App() {
           </div>
         </section>
 
-        {/* 4. ABOUT SECTION */}
+        {/* 4. ABOUT ME SECTION */}
         <section
           id="about"
           className="section-space theme-surface"
@@ -757,133 +777,233 @@ export default function App() {
           }}
         >
           <div className="site-container">
-            <Reveal>
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12 items-center">
-                {/* Left: Artistic Visual Composition */}
-                <div className="md:col-span-5">
-                  <GlowCard
-                    interactive={false}
-                    className="rounded-[28px] p-4 shadow-lg"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
+            <div className="max-w-[1200px] mx-auto">
+              {/* Row 1: Centered Header */}
+              <Reveal>
+                <div className="max-w-2xl mx-auto text-center mb-10 lg:mb-14">
+                  <h2 className="type-h1 text-balance" style={{ color: 'var(--text-primary)' }}>
+                    <span className="text-gradient-accent">About Me</span>
+                  </h2>
+                  <p
+                    className="type-subtitle mt-4 text-balance"
+                    style={{ color: 'var(--text-secondary)' }}
                   >
-                    <div className="relative rounded-[20px] overflow-hidden aspect-[4/3]">
-                      <ResponsivePicture
-                        asset={PORTFOLIO_IMAGES.aboutArtwork}
-                        alt="Abstract architectural geometric art composition by Iskhak Abdul Latif"
-                        sizes="(max-width: 768px) 92vw, 40vw"
-                        className="w-full h-full"
-                        imgStyle={{ objectFit: 'cover', objectPosition: '50% 50%' }}
-                      />
-                    </div>
+                    Crafting timeless visual identities and disciplined design systems that help brands stand out with clarity.
+                  </p>
+                </div>
+              </Reveal>
 
-                    <div
-                      className="mt-4 p-4 rounded-2xl theme-surface"
+              {/* Row 2: Main 2-Column Content (7 left / 5 right on desktop) */}
+              <Reveal delayMs={80}>
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                  {/* Left Column: Greeting, Bio, Thin-Bordered Quote Box & 2 Action Buttons */}
+                  <div className="lg:col-span-7 flex flex-col justify-center order-2 lg:order-1">
+                    <h3
+                      className="text-2xl sm:text-3xl lg:text-[2.125rem] font-extrabold tracking-[-0.75px] leading-tight text-balance"
+                      style={{ color: 'var(--text-primary)' }}
+                    >
+                      Hello, I&apos;m{' '}
+                      <span className="text-gradient-accent">
+                        {DESIGNER_PROFILE.wordmark}
+                      </span>
+                    </h3>
+
+                    <p
+                      className="type-body mt-5 max-w-[62ch]"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {DESIGNER_PROFILE.bio1}
+                    </p>
+
+                    <p
+                      className="type-body mt-4 max-w-[62ch]"
+                      style={{ color: 'var(--text-secondary)' }}
+                    >
+                      {DESIGNER_PROFILE.bio2}
+                    </p>
+
+                    {/* Thin All-Around Bordered Italic Quote Box (no thick left bar) */}
+                    <GlowCard
+                      interactive
+                      glowSize={220}
+                      className="mt-6 px-5 py-4 rounded-2xl max-w-[62ch] theme-surface"
                       style={{
-                        backgroundColor: 'var(--bg-page)',
-                        color: 'var(--text-primary)',
+                        backgroundColor: 'var(--bg-surface)',
                         border: '1px solid var(--border-subtle)',
                       }}
                     >
                       <p
-                        className="type-label uppercase"
-                        style={{ color: 'var(--accent-text)' }}
+                        className="type-body italic"
+                        style={{ color: 'var(--text-primary)' }}
                       >
-                        Design Philosophy
+                        &ldquo;Form follows feeling. Rigor creates longevity.&rdquo;
                       </p>
-                      <p className="type-h4 mt-1.5">
-                        "Form follows feeling. Rigor creates longevity."
-                      </p>
-                    </div>
+                    </GlowCard>
 
-                    <div
-                      className="mt-3 px-2 py-1 flex items-center justify-between type-caption"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      <span>Independent Creative Practice</span>
-                      <span className="font-semibold">EST. 2018</span>
-                    </div>
-                  </GlowCard>
-                </div>
+                    {/* 2 Side-by-Side Action Buttons */}
+                    <div className="mt-8 flex flex-wrap items-center gap-3.5 sm:gap-4">
+                      <GlowButton
+                        type="button"
+                        onClick={() => scrollToSection('projects')}
+                        className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 rounded-full type-button"
+                        style={{
+                          backgroundColor: 'var(--accent-bg)',
+                          color: 'var(--accent-on-bg)',
+                          border: '1px solid var(--accent-border)',
+                        }}
+                      >
+                        <span>Explore Projects</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </GlowButton>
 
-                {/* Right: Narrative & Editable Statistics */}
-                <div className="md:col-span-7 flex flex-col justify-center">
-                  <div
-                    className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full type-label uppercase tracking-[0.12em] mb-4 w-fit theme-surface"
-                    style={{
-                      backgroundColor: 'var(--accent-soft)',
-                      border: '1px solid var(--accent-border)',
-                      color: 'var(--accent-text)',
-                    }}
-                  >
-                    <span>About the Designer</span>
+                      <GlowButton
+                        type="button"
+                        onClick={() => scrollToSection('contact')}
+                        className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 rounded-full type-button"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border-strong)',
+                        }}
+                      >
+                        <Mail className="w-4 h-4" style={{ color: 'var(--accent-text)' }} />
+                        <span>Let&apos;s Collaborate</span>
+                      </GlowButton>
+                    </div>
                   </div>
 
-                  <h2 className="type-h2 text-balance" style={{ color: 'var(--text-primary)' }}>
-                    Design With Purpose. Create With Character.
-                  </h2>
-
-                  <p className="type-body mt-6" style={{ color: 'var(--text-secondary)' }}>
-                    {DESIGNER_PROFILE.bio1}
-                  </p>
-
-                  <p className="type-body mt-4" style={{ color: 'var(--text-secondary)' }}>
-                    {DESIGNER_PROFILE.bio2}
-                  </p>
-
-                  {/* Quick Stats / Fact Chips with Edge Glow */}
-                  <div
-                    className="mt-8 pt-8 theme-surface"
-                    style={{ borderTop: '1px solid var(--border-subtle)' }}
-                  >
-                    <p
-                      className="type-label uppercase mb-4"
-                      style={{ color: 'var(--text-secondary)' }}
+                  {/* Right Column: Circular Profile Photo (256px mobile / 320px desktop) */}
+                  <div className="lg:col-span-5 flex justify-center lg:justify-end order-1 lg:order-2">
+                    <div
+                      className="group relative flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
+                      tabIndex={0}
+                      role="img"
+                      aria-label={`Portrait of ${DESIGNER_PROFILE.name}`}
+                      style={{ outlineColor: 'var(--accent-text)' }}
                     >
-                      Key Statistics (Editable Placeholders)
-                    </p>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-                      {STATS.map((stat, idx) => (
-                        <GlowCard
-                          key={idx}
-                          interactive
-                          glowSize={180}
-                          className="p-5 rounded-2xl"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            border: '1px solid var(--border-subtle)',
-                          }}
+                      {/* Soft Blurred Ambient Glow Halo behind portrait */}
+                      <div
+                        aria-hidden="true"
+                        className="absolute -inset-4 sm:-inset-6 rounded-full blur-3xl opacity-55 transition-opacity duration-500 group-hover:opacity-80 group-focus-visible:opacity-80 pointer-events-none"
+                        style={{
+                          background:
+                            'radial-gradient(circle, color-mix(in srgb, var(--color-accent) 48%, transparent) 0%, transparent 72%)',
+                        }}
+                      />
+
+                      {/* Thin Gradient Frame Ring (strictly using site palette) */}
+                      <div
+                        className="relative w-64 h-64 sm:w-80 sm:h-80 rounded-full p-[3px] shadow-xl transition-transform duration-500 ease-out group-hover:-translate-y-1"
+                        style={{
+                          background:
+                            'linear-gradient(135deg, var(--color-accent) 0%, color-mix(in srgb, var(--accent-text) 60%, var(--color-accent)) 100%)',
+                          boxShadow: '0 20px 48px -18px var(--glow-shadow)',
+                        }}
+                      >
+                        <div
+                          className="w-full h-full rounded-full overflow-hidden theme-surface"
+                          style={{ backgroundColor: 'var(--accent-bg)' }}
                         >
-                          <div
-                            className="inline-block px-3 py-1 rounded-lg text-2xl sm:text-3xl font-extrabold tracking-[-0.5px] tabular-nums"
-                            style={{
-                              backgroundColor: 'var(--accent-bg)',
-                              color: 'var(--accent-on-bg)',
+                          <ResponsivePicture
+                            asset={PORTFOLIO_IMAGES.portraitAsset}
+                            customSrc={heroImgSrc}
+                            alt={`Portrait of ${DESIGNER_PROFILE.name} — Graphic Designer & Visual Artist`}
+                            sizes="(max-width: 640px) 256px, 320px"
+                            onError={handleHeroImgError}
+                            className="w-full h-full block transition-transform duration-500 ease-out group-hover:scale-105 group-focus-visible:scale-105"
+                            imgStyle={{
+                              objectFit: 'cover',
+                              objectPosition: '50% 50%',
                             }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Reveal>
+
+              {/* Row 3: 3 Interactive Stat Cards (56px top spacing) */}
+              <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+                {STATS.map((stat, idx) => {
+                  const StatIcon =
+                    stat.icon === 'clock'
+                      ? Clock
+                      : stat.icon === 'layers'
+                        ? Layers
+                        : Award;
+
+                  return (
+                    <Reveal key={stat.label} delayMs={120 + idx * 70}>
+                      <GlowCard
+                        interactive
+                        glowSize={240}
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => scrollToSection(stat.targetSection)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            scrollToSection(stat.targetSection);
+                          }
+                        }}
+                        aria-label={`${stat.value} ${stat.label} — go to ${stat.targetSection} section`}
+                        className="group h-full p-6 rounded-[24px] flex flex-col justify-between gap-6 cursor-pointer shadow-sm"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        {/* Top Row: Soft circular icon left + large bold tabular-nums figure right */}
+                        <div className="flex items-start justify-between gap-4">
+                          <div
+                            className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105"
+                            style={{
+                              backgroundColor: 'var(--accent-soft)',
+                              border: '1px solid var(--accent-border)',
+                              color: 'var(--accent-text)',
+                            }}
+                          >
+                            <StatIcon className="w-5 h-5" aria-hidden="true" />
+                          </div>
+
+                          <div
+                            className="text-4xl sm:text-[2.625rem] font-extrabold leading-none tracking-[-1.25px] tabular-nums"
+                            style={{ color: 'var(--text-primary)' }}
                           >
                             {stat.value}
                           </div>
-                          <div
-                            className="text-base font-bold leading-snug mt-3"
-                            style={{ color: 'var(--text-primary)' }}
-                          >
-                            {stat.label}
+                        </div>
+
+                        {/* Bottom Row: Bold uppercase label + 1-line caption + diagonal arrow bottom-right */}
+                        <div className="flex items-end justify-between gap-3">
+                          <div className="min-w-0">
+                            <div
+                              className="type-label uppercase font-bold tracking-[0.08em]"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {stat.label}
+                            </div>
+                            <p
+                              className="type-caption mt-1 truncate"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {stat.caption}
+                            </p>
                           </div>
-                          <div
-                            className="type-caption mt-1"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {stat.caption}
-                          </div>
-                        </GlowCard>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+
+                          <ArrowUpRight
+                            aria-hidden="true"
+                            className="w-5 h-5 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
+                            style={{ color: 'var(--accent-text)' }}
+                          />
+                        </div>
+                      </GlowCard>
+                    </Reveal>
+                  );
+                })}
               </div>
-            </Reveal>
+            </div>
           </div>
         </section>
 
@@ -898,7 +1018,7 @@ export default function App() {
         >
           <div className="site-container">
             <Reveal>
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 lg:mb-12">
                 <div>
                   <div
                     className="type-label uppercase tracking-[0.12em] mb-3"
@@ -920,7 +1040,7 @@ export default function App() {
             </Reveal>
 
             {/* 1 col mobile -> 2 cols tablet -> 3 cols desktop */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {SERVICES.map((service, index) => (
                 <Reveal key={service.id} delayMs={index * 60}>
                   <GlowCard
@@ -1094,7 +1214,7 @@ export default function App() {
             </div>
 
             {/* Project Gallery Grid: 1 col mobile -> 2 cols tablet & desktop */}
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
+            <div className="mt-8 lg:mt-10 grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-7">
               {filteredProjects.map((project, index) => (
                 <Reveal key={project.id} delayMs={index * 60}>
                   <GlowCard
@@ -1211,7 +1331,7 @@ export default function App() {
         >
           <div className="site-container">
             <Reveal>
-              <div className="text-center max-w-2xl mx-auto mb-12">
+              <div className="text-center max-w-2xl mx-auto mb-10 lg:mb-12">
                 <div
                   className="type-label uppercase tracking-[0.12em] mb-3"
                   style={{ color: 'var(--accent-text)' }}
@@ -1313,8 +1433,159 @@ export default function App() {
           }}
         >
           <div className="site-container">
+            {/* Estimated Budget / Brand Design Packages */}
             <Reveal>
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+              <div className="mb-16 lg:mb-20">
+                <div className="text-center max-w-2xl mx-auto mb-10 lg:mb-12">
+                  <div
+                    className="inline-flex items-center px-3.5 py-1.5 rounded-full type-label uppercase tracking-[0.12em] mb-3 theme-surface"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      border: '1px solid var(--accent-border)',
+                      color: 'var(--accent-text)',
+                    }}
+                  >
+                    Estimated Budget
+                  </div>
+                  <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
+                    Transparent Brand Design Packages
+                  </h2>
+                  <p
+                    className="type-subtitle mx-auto mt-4"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Straightforward USD pricing structured for clarity, craft, and lasting brand equity.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+                  {PRICING_PACKAGES.map((pkg) => {
+                    const isFeatured = Boolean(pkg.featured);
+                    const isSelected = formState.budget === pkg.budgetOption;
+                    return (
+                      <GlowCard
+                        key={pkg.id}
+                        interactive
+                        glowSize={240}
+                        className={`relative p-6 sm:p-8 rounded-[24px] flex flex-col justify-between ${
+                          isFeatured ? 'shadow-xl' : 'shadow-sm'
+                        }`}
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          border: isFeatured
+                            ? '1.5px solid var(--accent-border)'
+                            : isSelected
+                              ? '1.5px solid var(--border-strong)'
+                              : '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-3 mb-5">
+                            <span
+                              className="type-label uppercase tracking-[0.14em]"
+                              style={{
+                                color: isFeatured ? 'var(--accent-text)' : 'var(--text-secondary)',
+                              }}
+                            >
+                              {pkg.name}
+                            </span>
+                            {pkg.badge && (
+                              <span
+                                className="px-3 py-1 rounded-full type-caption font-bold tracking-wide whitespace-nowrap shrink-0"
+                                style={{
+                                  backgroundColor: 'var(--accent-bg)',
+                                  color: 'var(--accent-on-bg)',
+                                }}
+                              >
+                                {pkg.badge}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="mb-4">
+                            <div
+                              className="type-caption font-medium"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {pkg.priceLabel}
+                            </div>
+                            <div
+                              className="text-4xl sm:text-5xl font-extrabold tracking-[-1.5px] leading-none mt-1.5 tabular-nums"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {pkg.price}
+                            </div>
+                          </div>
+
+                          <p
+                            className="type-body"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {pkg.tagline}
+                          </p>
+
+                          <div
+                            className="mt-6 pt-6 space-y-3 theme-surface"
+                            style={{ borderTop: '1px solid var(--border-subtle)' }}
+                          >
+                            <div
+                              className="type-label uppercase tracking-[0.08em]"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              Includes
+                            </div>
+                            {pkg.features.map((feature, fIdx) => (
+                              <div
+                                key={fIdx}
+                                className="flex items-center gap-2.5 type-caption"
+                                style={{ color: 'var(--text-primary)' }}
+                              >
+                                <Check
+                                  className="w-4 h-4 shrink-0"
+                                  style={{ color: 'var(--accent-text)' }}
+                                />
+                                <span>{feature}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <GlowButton
+                          type="button"
+                          onClick={() => {
+                            setFormState((prev) => ({ ...prev, budget: pkg.budgetOption }));
+                            const formEl = document.getElementById('inquiry-form');
+                            if (formEl) {
+                              formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            }
+                          }}
+                          className="mt-8 w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-xl type-button"
+                          style={
+                            isFeatured
+                              ? {
+                                  backgroundColor: 'var(--accent-bg)',
+                                  color: 'var(--accent-on-bg)',
+                                  border: '1px solid var(--accent-border)',
+                                }
+                              : {
+                                  backgroundColor: 'var(--bg-section-alt)',
+                                  color: 'var(--text-primary)',
+                                  border: '1px solid var(--border-strong)',
+                                }
+                          }
+                        >
+                          <span>{pkg.ctaLabel}</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </GlowButton>
+                      </GlowCard>
+                    );
+                  })}
+                </div>
+              </div>
+            </Reveal>
+
+            <Reveal>
+              <div id="inquiry-form" className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
                 {/* Left Column: Direct Channels */}
                 <div className="lg:col-span-5 flex flex-col justify-between">
                   <div>
@@ -1548,7 +1819,7 @@ export default function App() {
                             name: '',
                             email: '',
                             serviceType: 'Brand Identity Design',
-                            budget: '$5,000 - $10,000',
+                            budget: 'Growth — Starting from $189',
                             message: '',
                           });
                         }}
@@ -1587,9 +1858,16 @@ export default function App() {
                             id="name"
                             name="name"
                             value={formState.name}
-                            onChange={(e) =>
-                              setFormState({ ...formState, name: e.target.value })
-                            }
+                            onChange={(e) => {
+                              setFormState({ ...formState, name: e.target.value });
+                              if (formErrors.name) {
+                                setFormErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next.name;
+                                  return next;
+                                });
+                              }
+                            }}
                             placeholder="Johnathan Doe"
                             className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                             style={{
@@ -1625,9 +1903,16 @@ export default function App() {
                             id="email"
                             name="email"
                             value={formState.email}
-                            onChange={(e) =>
-                              setFormState({ ...formState, email: e.target.value })
-                            }
+                            onChange={(e) => {
+                              setFormState({ ...formState, email: e.target.value });
+                              if (formErrors.email) {
+                                setFormErrors((prev) => {
+                                  const next = { ...prev };
+                                  delete next.email;
+                                  return next;
+                                });
+                              }
+                            }}
                             placeholder="john@company.com"
                             className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                             style={{
@@ -1674,12 +1959,11 @@ export default function App() {
                               border: '1px solid var(--border-subtle)',
                             }}
                           >
-                            <option>Brand Identity Design</option>
-                            <option>Logo & Visual Systems</option>
-                            <option>Packaging Design</option>
-                            <option>Social Media Design</option>
-                            <option>Digital Illustration & Pixel Art</option>
-                            <option>Creative Direction</option>
+                            {SERVICES.map((service) => (
+                              <option key={service.id} value={service.title}>
+                                {service.title}
+                              </option>
+                            ))}
                           </select>
                         </div>
 
@@ -1706,10 +1990,11 @@ export default function App() {
                               border: '1px solid var(--border-subtle)',
                             }}
                           >
-                            <option>$3,000 - $5,000</option>
-                            <option>$5,000 - $10,000</option>
-                            <option>$10,000 - $20,000</option>
-                            <option>$20,000+</option>
+                            {PRICING_PACKAGES.map((pkg) => (
+                              <option key={pkg.id} value={pkg.budgetOption}>
+                                {pkg.budgetOption}
+                              </option>
+                            ))}
                           </select>
                         </div>
                       </div>
@@ -1728,9 +2013,16 @@ export default function App() {
                           name="message"
                           rows={4}
                           value={formState.message}
-                          onChange={(e) =>
-                            setFormState({ ...formState, message: e.target.value })
-                          }
+                          onChange={(e) => {
+                            setFormState({ ...formState, message: e.target.value });
+                            if (formErrors.message) {
+                              setFormErrors((prev) => {
+                                const next = { ...prev };
+                                delete next.message;
+                                return next;
+                              });
+                            }
+                          }}
                           placeholder="Tell me about your brand, current challenges, target audience, and expected launch date..."
                           className="w-full p-4 rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                           style={{
@@ -1823,21 +2115,21 @@ export default function App() {
             </nav>
           </div>
 
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption">
+          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption text-center sm:text-left">
             <p>
               &copy; {new Date().getFullYear()}{' '}
               <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {DESIGNER_PROFILE.name}
+                {DESIGNER_PROFILE.wordmark.replace('.', '')}
               </span>
               . All rights reserved.
             </p>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 sm:gap-4">
               <span>{DESIGNER_PROFILE.location}</span>
-              <span aria-hidden="true">·</span>
+              <span aria-hidden="true" className="hidden sm:inline">·</span>
               <GlowButton
                 type="button"
                 onClick={() => scrollToSection('hero')}
-                className="inline-flex items-center gap-1 min-h-[44px] px-3.5 rounded-xl type-button"
+                className="inline-flex items-center gap-1 min-h-[44px] px-3.5 rounded-xl type-button whitespace-nowrap"
                 style={{
                   color: 'var(--accent-text)',
                   backgroundColor: 'var(--bg-surface)',
@@ -1873,7 +2165,7 @@ export default function App() {
             }}
           >
             <div
-              className="px-6 py-4 sm:px-8 flex items-center justify-between gap-4 theme-surface"
+              className="px-6 py-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               <div>
@@ -1960,7 +2252,7 @@ export default function App() {
                         className="w-4 h-4 shrink-0"
                         style={{ color: 'var(--accent-text)' }}
                       />
-                      <span className="truncate">{deliv}</span>
+                      <span className="break-words">{deliv}</span>
                     </div>
                   ))}
                 </div>
@@ -2003,7 +2295,7 @@ export default function App() {
             </div>
 
             <div
-              className="px-6 py-4 sm:px-8 flex items-center justify-between gap-4 theme-surface"
+              className="px-6 py-4 sm:px-8 flex flex-wrap items-center justify-between gap-3 shrink-0 theme-surface"
               style={{
                 backgroundColor: 'var(--bg-section-alt)',
                 borderTop: '1px solid var(--border-subtle)',
@@ -2045,7 +2337,7 @@ export default function App() {
           style={{ backgroundColor: 'var(--backdrop-scrim)' }}
         >
           <div
-            className="rounded-[28px] w-full max-w-xl shadow-2xl overflow-hidden theme-surface"
+            className="rounded-[28px] w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden theme-surface"
             style={{
               backgroundColor: 'var(--bg-page)',
               color: 'var(--text-primary)',
@@ -2053,7 +2345,7 @@ export default function App() {
             }}
           >
             <div
-              className="px-6 py-4 flex items-center justify-between gap-4 theme-surface"
+              className="px-6 py-4 flex items-center justify-between gap-4 shrink-0 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               <div className="flex items-center gap-3.5">
@@ -2097,7 +2389,7 @@ export default function App() {
               </GlowButton>
             </div>
 
-            <div className="p-6 space-y-6">
+            <div className="p-6 overflow-y-auto space-y-6">
               <p className="type-body" style={{ color: 'var(--text-secondary)' }}>
                 {selectedService.description}
               </p>
@@ -2145,7 +2437,7 @@ export default function App() {
             </div>
 
             <div
-              className="px-6 py-4 flex items-center justify-between gap-4 theme-surface"
+              className="px-6 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 theme-surface"
               style={{
                 backgroundColor: 'var(--bg-section-alt)',
                 borderTop: '1px solid var(--border-subtle)',
@@ -2175,167 +2467,6 @@ export default function App() {
               >
                 <span>Book This Service</span>
                 <ArrowRight className="w-4 h-4" />
-              </GlowButton>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* CONFIGURATION GUIDE MODAL */}
-      {showGuideModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="guide-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowGuideModal(false);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-md"
-          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
-        >
-          <div
-            className="rounded-[28px] w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden theme-surface"
-            style={{
-              backgroundColor: 'var(--bg-page)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--accent-border)',
-            }}
-          >
-            <div
-              className="px-6 py-4 flex items-center justify-between gap-4 theme-surface"
-              style={{ borderBottom: '1px solid var(--border-subtle)' }}
-            >
-              <div className="flex items-center gap-2.5">
-                <Sliders className="w-5 h-5" style={{ color: 'var(--accent-text)' }} />
-                <h3
-                  id="guide-modal-title"
-                  className="type-h3"
-                  style={{ color: 'var(--text-primary)' }}
-                >
-                  Portfolio Customization Guide
-                </h3>
-              </div>
-              <GlowButton
-                type="button"
-                onClick={() => setShowGuideModal(false)}
-                className="w-11 h-11 rounded-full inline-flex items-center justify-center"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-                aria-label="Close guide dialog"
-              >
-                <X className="w-5 h-5" />
-              </GlowButton>
-            </div>
-
-            <div
-              className="p-6 sm:p-8 overflow-y-auto space-y-6 type-body"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              <div
-                className="p-4 rounded-2xl theme-surface"
-                style={{
-                  backgroundColor: 'var(--bg-section-alt)',
-                  border: '1px solid var(--accent-border)',
-                }}
-              >
-                <p
-                  className="type-label uppercase mb-1"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  Centralized Configuration File
-                </p>
-                <p className="type-caption" style={{ color: 'var(--text-primary)' }}>
-                  All personal details, headshot assets, WhatsApp links, and projects are managed in{' '}
-                  <code style={{ color: 'var(--accent-text)' }}>/src/portfolioData.ts</code>.
-                </p>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <h4
-                    className="type-h4 mb-1"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    1. Portrait & Image Paths
-                  </h4>
-                  <p className="type-caption">
-                    Modify <code style={{ color: 'var(--accent-text)' }}>PORTFOLIO_IMAGES.portrait</code>{' '}
-                    in <code style={{ color: 'var(--text-primary)' }}>src/portfolioData.ts</code> to point to your own headshot or update{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>portraitAsset</code> WebP/AVIF variants.
-                  </p>
-                </div>
-
-                <div>
-                  <h4
-                    className="type-h4 mb-1"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    2. Name, Wordmark & Bio
-                  </h4>
-                  <p className="type-caption">
-                    Update <code style={{ color: 'var(--accent-text)' }}>DESIGNER_PROFILE</code> fields:{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>name</code>,{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>wordmark</code>,{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>role</code>, and bio paragraphs.
-                  </p>
-                </div>
-
-                <div>
-                  <h4
-                    className="type-h4 mb-1"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    3. WhatsApp, Email & Socials
-                  </h4>
-                  <p className="type-caption">
-                    Update <code style={{ color: 'var(--accent-text)' }}>whatsappNumber</code>,{' '}
-                    <code style={{ color: 'var(--accent-text)' }}>whatsappUrl</code>,{' '}
-                    <code style={{ color: 'var(--accent-text)' }}>email</code>, and social URLs.
-                  </p>
-                </div>
-
-                <div>
-                  <h4
-                    className="type-h4 mb-1"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    4. Typography & Dual-Theme Tokens
-                  </h4>
-                  <p className="type-caption">
-                    All <code style={{ color: 'var(--accent-text)' }}>Plus Jakarta Sans</code> typography tokens, palette tokens (<code style={{ color: 'var(--accent-text)' }}>#62e4a4</code>,{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>#23363a</code>,{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>#f2f2f2</code>), and Light/Dark semantic variables are defined in{' '}
-                    <code style={{ color: 'var(--text-primary)' }}>src/index.css</code> under{' '}
-                    <code style={{ color: 'var(--accent-text)' }}>:root</code> and{' '}
-                    <code style={{ color: 'var(--accent-text)' }}>.dark</code>.
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className="px-6 py-4 flex items-center justify-between type-caption theme-surface"
-              style={{
-                backgroundColor: 'var(--bg-section-alt)',
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
-              <span style={{ color: 'var(--text-secondary)' }}>
-                Static Frontend · Dual Theme & Accessible
-              </span>
-              <GlowButton
-                type="button"
-                onClick={() => setShowGuideModal(false)}
-                className="px-5 min-h-[44px] rounded-xl type-button"
-                style={{
-                  backgroundColor: 'var(--accent-bg)',
-                  color: 'var(--accent-on-bg)',
-                }}
-              >
-                Got It
               </GlowButton>
             </div>
           </div>

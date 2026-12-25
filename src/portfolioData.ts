@@ -121,23 +121,31 @@ export interface PortfolioStat {
   value: string;
   label: string;
   caption: string;
+  targetSection: 'process' | 'projects' | 'contact';
+  icon: 'clock' | 'layers' | 'award';
 }
 
 export const STATS: PortfolioStat[] = [
   {
     value: '08+',
     label: 'Years of Craft',
-    caption: 'Sample placeholder · Dedicated visual identity work',
+    caption: 'Dedicated visual identity & brand systems',
+    targetSection: 'process',
+    icon: 'clock',
   },
   {
     value: '120+',
     label: 'Brand Systems Built',
-    caption: 'Sample placeholder · Tech, architecture & retail',
+    caption: 'Tech, architecture, lifestyle & retail',
+    targetSection: 'projects',
+    icon: 'layers',
   },
   {
     value: '99%',
     label: 'Client Recommendation',
-    caption: 'Sample placeholder · Post-launch satisfaction rate',
+    caption: 'Post-launch satisfaction & repeat partners',
+    targetSection: 'contact',
+    icon: 'award',
   },
 ];
 
@@ -406,3 +414,67 @@ export const PROCESS_STEPS: ProcessStep[] = [
     ],
   },
 ];
+
+export interface PricingPackage {
+  id: 'starter' | 'growth' | 'premium';
+  name: string;
+  tagline: string;
+  priceLabel: string;
+  price: string;
+  budgetOption: string;
+  featured?: boolean;
+  badge?: string;
+  ctaLabel: string;
+  features: string[];
+}
+
+export const PRICING_PACKAGES: PricingPackage[] = [
+  {
+    id: 'starter',
+    name: 'STARTER',
+    tagline: 'For new small businesses looking for a serious, confident launch.',
+    priceLabel: 'Starting from',
+    price: '$89',
+    budgetOption: 'Starter — Starting from $89',
+    ctaLabel: 'Choose Starter',
+    features: [
+      'Primary Logo',
+      'Mini Brand Guide',
+      '1 revision',
+    ],
+  },
+  {
+    id: 'growth',
+    name: 'GROWTH',
+    tagline: 'Best value for ambitious brands ready to scale consistently.',
+    priceLabel: 'Starting from',
+    price: '$189',
+    budgetOption: 'Growth — Starting from $189',
+    featured: true,
+    badge: 'Most Popular',
+    ctaLabel: 'Choose Growth',
+    features: [
+      'Full Logo Suite',
+      'Brand Identity',
+      'Social Media Kit',
+      '3 revisions',
+    ],
+  },
+  {
+    id: 'premium',
+    name: 'PREMIUM',
+    tagline: 'An exclusive, complete brand system crafted with priority care.',
+    priceLabel: 'Starting from',
+    price: '$449',
+    budgetOption: 'Premium — Starting from $449',
+    ctaLabel: 'Choose Premium',
+    features: [
+      'Full Brand Identity',
+      'Complete Brand Book',
+      'Mockups',
+      'Priority Support',
+      'Unlimited minor revisions',
+    ],
+  },
+];
+
