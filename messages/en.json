@@ -1,0 +1,154 @@
+{
+  "seo": {
+    "title": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
+    "description": "Personal portfolio of Iskhak Abdul Latif (shakdsgn), an independent Graphic Designer & Visual Artist specializing in brand identities, packaging, visual systems, and digital art.",
+    "ogTitle": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
+    "ogDescription": "I craft visual identities that make brands unforgettable. Brand identity, packaging, visual systems, and digital art.",
+    "ogImageAlt": "Portrait of Iskhak Abdul Latif — Graphic Designer & Visual Artist",
+    "notFoundTitle": "Page Not Found — SHAKDSGN.",
+    "notFoundDescription": "The page you are looking for could not be found."
+  },
+  "theme": {
+    "switchToLight": "Switch to light mode",
+    "switchToDark": "Switch to dark mode"
+  },
+  "langSwitcher": {
+    "groupLabel": "Language selection",
+    "switchToEn": "Switch language to English",
+    "switchToId": "Switch language to Indonesian",
+    "en": "EN",
+    "id": "ID"
+  },
+  "nav": {
+    "mainLabel": "Main Navigation",
+    "footerLabel": "Footer Links",
+    "home": "Home",
+    "about": "About",
+    "services": "Services",
+    "projects": "Projects",
+    "process": "Process",
+    "contact": "Contact",
+    "whatsapp": "WhatsApp",
+    "chatWhatsApp": "Chat on WhatsApp",
+    "openMenu": "Open Menu",
+    "closeMenu": "Close Menu"
+  },
+  "marquee": {
+    "ariaLabel": "Discipline Marquee"
+  },
+  "hero": {
+    "headlineBefore": "I Craft",
+    "headlineHighlight1": "Visual Identities",
+    "headlineMiddle": "That Make Brands",
+    "headlineHighlight2": "Unforgettable.",
+    "subtitle": "Specializing in distinctive visual identities, logos, comprehensive branding systems, and modern digital artwork. I help visionary founders and creative studios stand out with disciplined craft and visual clarity.",
+    "ctaPrimary": "Explore My Work",
+    "ctaSecondary": "Let's Collaborate",
+    "portraitAlt": "Portrait of {{name}} — Graphic Designer & Visual Artist",
+    "cardRole": "Creative Designer",
+    "cardQuarter": "Q4 / 2026",
+    "cardStatus": "Available for Projects · Accepting Client Briefs"
+  },
+  "about": {
+    "heading": "About Me",
+    "subtitle": "Crafting timeless visual identities and disciplined design systems that help brands stand out with clarity.",
+    "greetingPrefix": "Hello, I'm",
+    "quote": "Form follows feeling. Rigor creates longevity.",
+    "ctaPrimary": "Explore Projects",
+    "ctaSecondary": "Let's Collaborate",
+    "portraitRoleLabel": "Portrait of {{name}}",
+    "portraitAlt": "Portrait of {{name}} — Graphic Designer & Visual Artist",
+    "statAriaLabel": "{{value}} {{label}} — go to {{section}} section"
+  },
+  "services": {
+    "eyebrow": "Disciplines & Capabilities",
+    "heading": "Services Engineered for Impact.",
+    "subtitle": "Every service combines conceptual depth with immaculate vector and production execution, ensuring your brand resonates on every medium.",
+    "cardAriaLabel": "Inspect service: {{title}}",
+    "learnMore": "Learn More",
+    "modalDiscipline": "Discipline {{number}}",
+    "modalIncluded": "Included In This Engagement",
+    "modalTimeline": "Estimated Timeline",
+    "modalClose": "Close",
+    "modalCloseAria": "Close service dialog",
+    "modalBook": "Book This Service"
+  },
+  "work": {
+    "eyebrow": "Curated Portfolio",
+    "heading": "Selected Works",
+    "subtitle": "A curated selection of brand identities, packaging systems, visual guidelines, and digital artwork. All sample projects are clearly labeled placeholders.",
+    "filterLabel": "Filter projects by category",
+    "categories": {
+      "All": "All",
+      "Branding": "Branding",
+      "Logo Design": "Logo Design",
+      "Packaging": "Packaging",
+      "Digital Art": "Digital Art"
+    },
+    "cardAriaLabel": "Inspect project: {{title}}",
+    "imageAlt": "{{title}} — {{category}} visual preview",
+    "modalOverview": "Project Overview & Concept",
+    "modalDeliverables": "Scope & Deliverables",
+    "modalPalette": "Palette System",
+    "modalCloseAria": "Close project dialog",
+    "modalCta": "Request Similar Project"
+  },
+  "process": {
+    "eyebrow": "Methodology & Execution",
+    "heading": "Four Steps of Precision Craft",
+    "subtitle": "A disciplined creative sequence balancing strategic clarity, collaborative exploration, and immaculate vector delivery."
+  },
+  "pricing": {
+    "eyebrow": "Estimated Budget",
+    "heading": "Transparent Brand Design Packages",
+    "subtitle": "Straightforward USD pricing structured for clarity, craft, and lasting brand equity.",
+    "includes": "Includes"
+  },
+  "contact": {
+    "eyebrow": "Initiate a Collaboration",
+    "heading": "Have a Project in Mind?",
+    "subtitle": "I collaborate with a select roster of clients each quarter. Whether you require a brand identity, packaging system, or visual direction, let's start a conversation.",
+    "whatsappDirect": "WhatsApp Direct",
+    "directEmail": "Direct Email",
+    "copyEmailAria": "Copy email address",
+    "copyEmailTitle": "Copy email to clipboard",
+    "socialsHeading": "Portfolio & Social Networks",
+    "formHeading": "Project Inquiry Form",
+    "formSubtitle": "Fill out your project details below or message directly via WhatsApp.",
+    "labelName": "Your Name *",
+    "placeholderName": "Johnathan Doe",
+    "labelEmail": "Email Address *",
+    "placeholderEmail": "john@company.com",
+    "labelService": "Service Discipline",
+    "labelBudget": "Estimated Budget",
+    "labelMessage": "Project Details & Timeline *",
+    "placeholderMessage": "Tell me about your brand, current challenges, target audience, and expected launch date...",
+    "submit": "Submit Inquiry",
+    "successHeading": "Inquiry Transmitted",
+    "successBodyBefore": "Thank you,",
+    "successBodyMiddle": ". Your brief for",
+    "successBodyAfter": "has been logged.",
+    "successWhatsAppPrompt": "Want an instant reply? Send your pre-filled brief directly via WhatsApp:",
+    "successWhatsAppCta": "Open Pre-filled WhatsApp Chat",
+    "sendAnother": "Send another inquiry",
+    "whatsappPrefill": "Hello {{designer}}! My name is {{client}}. I am interested in {{service}} (Budget: {{budget}}). Details: {{details}}",
+    "whatsappFallbackClient": "a client",
+    "whatsappFallbackDetails": "Looking to discuss a new project."
+  },
+  "footer": {
+    "tagline": "Independent Graphic Designer & Visual Artist crafting distinct brand identities that endure.",
+    "copyright": "© {{year}} {{brand}}. All rights reserved.",
+    "backToTop": "Back to Top"
+  },
+  "errors": {
+    "nameRequired": "Please provide your name",
+    "emailRequired": "Please provide your email address",
+    "emailInvalid": "Please enter a valid email address",
+    "messageRequired": "Please share a brief summary of your project",
+    "notFoundCode": "404",
+    "notFoundHeading": "Page Not Found",
+    "notFoundDescription": "Sorry, the page you are looking for doesn't exist or may have been moved. You can return to the homepage or explore my portfolio.",
+    "notFoundHomeCta": "Back to Home",
+    "notFoundProjectsCta": "Explore Projects"
+  }
+}

@@ -10,6 +10,17 @@
  * Replace placeholders here to personalize the entire website instantly.
  */
 
+import type { Locale } from './i18n';
+import {
+  DESIGNER_PROFILE_ID,
+  MARQUEE_ITEMS_ID,
+  PRICING_PACKAGES_ID,
+  PROCESS_STEPS_ID,
+  PROJECTS_ID,
+  SERVICES_ID,
+  STATS_ID,
+} from './portfolioData.id';
+
 export interface ResponsiveImageAsset {
   fallback: string;
   webpSrcSet: string;
@@ -477,4 +488,66 @@ export const PRICING_PACKAGES: PricingPackage[] = [
     ],
   },
 ];
+
+export function getLocalizedProfile(locale: Locale): DesignerProfile {
+  if (locale === 'id') {
+    return { ...DESIGNER_PROFILE, ...DESIGNER_PROFILE_ID };
+  }
+  return DESIGNER_PROFILE;
+}
+
+export function getLocalizedMarqueeItems(locale: Locale): string[] {
+  if (locale === 'id' && MARQUEE_ITEMS_ID.length > 0) {
+    return MARQUEE_ITEMS_ID;
+  }
+  return MARQUEE_ITEMS;
+}
+
+export function getLocalizedStats(locale: Locale): PortfolioStat[] {
+  if (locale === 'id') {
+    return STATS.map((stat, idx) => ({ ...stat, ...(STATS_ID[idx] ?? {}) }));
+  }
+  return STATS;
+}
+
+export function getLocalizedServices(locale: Locale): Service[] {
+  if (locale === 'id') {
+    return SERVICES.map((service) => ({
+      ...service,
+      ...(SERVICES_ID[service.id] ?? {}),
+    }));
+  }
+  return SERVICES;
+}
+
+export function getLocalizedProjects(locale: Locale): Project[] {
+  if (locale === 'id') {
+    return PROJECTS.map((project) => ({
+      ...project,
+      ...(PROJECTS_ID[project.id] ?? {}),
+    }));
+  }
+  return PROJECTS;
+}
+
+export function getLocalizedProcessSteps(locale: Locale): ProcessStep[] {
+  if (locale === 'id') {
+    return PROCESS_STEPS.map((step) => ({
+      ...step,
+      ...(PROCESS_STEPS_ID[step.step] ?? {}),
+    }));
+  }
+  return PROCESS_STEPS;
+}
+
+export function getLocalizedPricingPackages(locale: Locale): PricingPackage[] {
+  if (locale === 'id') {
+    return PRICING_PACKAGES.map((pkg) => ({
+      ...pkg,
+      ...(PRICING_PACKAGES_ID[pkg.id] ?? {}),
+    }));
+  }
+  return PRICING_PACKAGES;
+}
+
 

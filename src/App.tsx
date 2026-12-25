@@ -26,29 +26,37 @@ import {
   Award,
   Clock,
 } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import {
   DESIGNER_PROFILE,
   PORTFOLIO_IMAGES,
-  MARQUEE_ITEMS,
-  STATS,
-  SERVICES,
-  PROJECTS,
-  PROCESS_STEPS,
-  PRICING_PACKAGES,
-  type Project,
-  type Service,
+  getLocalizedMarqueeItems,
+  getLocalizedPricingPackages,
+  getLocalizedProcessSteps,
+  getLocalizedProfile,
+  getLocalizedProjects,
+  getLocalizedServices,
+  getLocalizedStats,
   type ResponsiveImageAsset,
 } from './portfolioData';
+import {
+  buildLocalizedPath,
+  parseRoute,
+  type Locale,
+} from './i18n';
 import { GlowAnchor, GlowButton, GlowCard } from './components/GlowCard';
 import { ThemeToggle } from './components/ThemeToggle';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
+import { SeoManager } from './components/SeoManager';
+import { NotFoundPage } from './components/NotFoundPage';
 
 const NAV_ITEMS = [
-  { id: 'hero', label: 'Home' },
-  { id: 'about', label: 'About' },
-  { id: 'services', label: 'Services' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'process', label: 'Process' },
-  { id: 'contact', label: 'Contact' },
+  { id: 'hero', labelKey: 'nav.home' },
+  { id: 'about', labelKey: 'nav.about' },
+  { id: 'services', labelKey: 'nav.services' },
+  { id: 'projects', labelKey: 'nav.projects' },
+  { id: 'process', labelKey: 'nav.process' },
+  { id: 'contact', labelKey: 'nav.contact' },
 ] as const;
 
 /**
@@ -185,12 +193,36 @@ function ResponsivePicture({
 }
 
 export default function App() {
+  const { t, i18n } = useTranslation();
+
+  const [route, setRoute] = useState(() =>
+    typeof window !== 'undefined'
+      ? parseRoute(window.location.pathname)
+      : { locale: 'en' as Locale, basePath: '/', sectionId: null, isNotFound: false }
+  );
+
+  const locale = route.locale;
+  const profile = getLocalizedProfile(locale);
+  const marqueeItems = getLocalizedMarqueeItems(locale);
+  const stats = getLocalizedStats(locale);
+  const services = getLocalizedServices(locale);
+  const projects = getLocalizedProjects(locale);
+  const processSteps = getLocalizedProcessSteps(locale);
+  const pricingPackages = getLocalizedPricingPackages(locale);
+
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [activeCategory, setActiveCategory] = useState<string>('All');
-  const [selectedProject, setSelectedProject] = useState<Project | null>(null);
-  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const selectedProject = selectedProjectId
+    ? projects.find((p) => p.id === selectedProjectId) ?? null
+    : null;
+  const selectedService = selectedServiceId
+    ? services.find((s) => s.id === selectedServiceId) ?? null
+    : null;
 
   const [heroImgSrc, setHeroImgSrc] = useState<string>(
     DESIGNER_PROFILE.portrait || PORTFOLIO_IMAGES.portraitAsset.fallback
@@ -198,6 +230,57 @@ export default function App() {
 
   const heroFallbackIdxRef = useRef<number>(0);
   const copyTimerRef = useRef<number | null>(null);
+
+  // Sync i18n strictly from URL route (never browser/cookie/location redirect)
+  useEffect(() => {
+    if (i18n.language !== route.locale) {
+      void i18n.changeLanguage(route.locale);
+    }
+  }, [route.locale, i18n]);
+
+  // Listen for browser back/forward navigation
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const parsed = parseRoute(window.location.pathname);
+      setRoute(parsed);
+      setMobileMenuOpen(false);
+      if (parsed.sectionId) {
+        window.requestAnimationFrame(() => {
+          document.getElementById(parsed.sectionId!)?.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Scroll to matching section when landing directly on /about, /id/about, or #hash
+  useEffect(() => {
+    if (typeof window === 'undefined' || route.isNotFound) return;
+    const hashTarget = window.location.hash.replace(/^#/, '');
+    const targetId = route.sectionId || hashTarget;
+    if (!targetId) return;
+    const timer = window.setTimeout(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        setActiveSection(targetId);
+        el.scrollIntoView({ behavior: 'auto' });
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [route.sectionId, route.isNotFound]);
+
+  const handleSwitchLocale = (nextLocale: Locale) => {
+    if (typeof window === 'undefined' || nextLocale === route.locale) return;
+    const currentHash = window.location.hash;
+    const currentSearch = window.location.search;
+    const nextUrl = buildLocalizedPath(nextLocale, route.basePath, currentSearch, currentHash);
+    window.history.pushState(null, '', nextUrl);
+    void i18n.changeLanguage(nextLocale);
+    setRoute(parseRoute(window.location.pathname));
+    setMobileMenuOpen(false);
+  };
 
   useEffect(() => {
     if (DESIGNER_PROFILE.portrait) {
@@ -216,7 +299,7 @@ export default function App() {
 
   // Track active section in navbar via IntersectionObserver
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || route.isNotFound) return;
     const sectionIds = NAV_ITEMS.map((item) => item.id);
     const elements = sectionIds
       .map((id) => document.getElementById(id))
@@ -238,23 +321,23 @@ export default function App() {
 
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, []);
+  }, [route.isNotFound]);
 
   // Close open modals with Escape key & lock background scroll when open
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (selectedProject) setSelectedProject(null);
-      else if (selectedService) setSelectedService(null);
+      if (selectedProjectId) setSelectedProjectId(null);
+      else if (selectedServiceId) setSelectedServiceId(null);
       else if (mobileMenuOpen) setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedProject, selectedService, mobileMenuOpen]);
+  }, [selectedProjectId, selectedServiceId, mobileMenuOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const hasModal = Boolean(selectedProject || selectedService);
+    const hasModal = Boolean(selectedProjectId || selectedServiceId);
     const previousOverflow = document.body.style.overflow;
     if (hasModal) {
       document.body.style.overflow = 'hidden';
@@ -262,7 +345,7 @@ export default function App() {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [selectedProject, selectedService]);
+  }, [selectedProjectId, selectedServiceId]);
 
   const handleHeroImgError = () => {
     const fallbacks = [
@@ -280,23 +363,30 @@ export default function App() {
     }
   };
 
-  // Inquiry form state
+  // Inquiry form state (store stable IDs so language switch preserves selection cleanly)
   const [formState, setFormState] = useState({
     name: '',
     email: '',
-    serviceType: SERVICES[0]?.title || 'Brand Identity Design',
-    budget: PRICING_PACKAGES[1]?.budgetOption || 'Growth — Starting from $189',
+    serviceId: services[0]?.id || 'brand-identity',
+    budgetId: pricingPackages[1]?.id || 'growth',
     message: '',
   });
-  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [formErrors, setFormErrors] = useState<Record<string, 'nameRequired' | 'emailRequired' | 'emailInvalid' | 'messageRequired'>>({});
   const [formSubmitted, setFormSubmitted] = useState(false);
 
-  const categories = ['All', 'Branding', 'Logo Design', 'Packaging', 'Digital Art'];
+  const selectedServiceLabel =
+    services.find((s) => s.id === formState.serviceId)?.title || services[0]?.title || '';
+  const selectedBudgetLabel =
+    pricingPackages.find((p) => p.id === formState.budgetId)?.budgetOption ||
+    pricingPackages[1]?.budgetOption ||
+    '';
+
+  const categories = ['All', 'Branding', 'Logo Design', 'Packaging', 'Digital Art'] as const;
 
   const filteredProjects =
     activeCategory === 'All'
-      ? PROJECTS
-      : PROJECTS.filter((p) => p.category === activeCategory);
+      ? projects
+      : projects.filter((p) => p.category === activeCategory);
 
   const markCopied = () => {
     if (copyTimerRef.current !== null) {
@@ -311,7 +401,7 @@ export default function App() {
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(DESIGNER_PROFILE.email);
+      await navigator.clipboard.writeText(profile.email);
       markCopied();
       return;
     } catch {
@@ -319,7 +409,7 @@ export default function App() {
     }
     try {
       const textarea = document.createElement('textarea');
-      textarea.value = DESIGNER_PROFILE.email;
+      textarea.value = profile.email;
       textarea.setAttribute('readonly', '');
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
@@ -335,15 +425,15 @@ export default function App() {
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errors: Record<string, string> = {};
-    if (!formState.name.trim()) errors.name = 'Please provide your name';
+    const errors: Record<string, 'nameRequired' | 'emailRequired' | 'emailInvalid' | 'messageRequired'> = {};
+    if (!formState.name.trim()) errors.name = 'nameRequired';
     if (!formState.email.trim()) {
-      errors.email = 'Please provide your email address';
+      errors.email = 'emailRequired';
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formState.email)) {
-      errors.email = 'Please enter a valid email address';
+      errors.email = 'emailInvalid';
     }
     if (!formState.message.trim()) {
-      errors.message = 'Please share a brief summary of your project';
+      errors.message = 'messageRequired';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -357,15 +447,53 @@ export default function App() {
 
   const constructWhatsAppUrl = () => {
     const text = encodeURIComponent(
-      `Hello ${DESIGNER_PROFILE.name}! My name is ${formState.name || 'a client'}. I am interested in ${formState.serviceType} (Budget: ${formState.budget}). Details: ${formState.message || 'Looking to discuss a new project.'}`
+      t('contact.whatsappPrefill', {
+        designer: profile.name,
+        client: formState.name || t('contact.whatsappFallbackClient'),
+        service: selectedServiceLabel,
+        budget: selectedBudgetLabel,
+        details: formState.message || t('contact.whatsappFallbackDetails'),
+      })
     );
-    const cleanNumber = DESIGNER_PROFILE.whatsappNumber.replace(/[^0-9]/g, '');
+    const cleanNumber = profile.whatsappNumber.replace(/[^0-9]/g, '');
     return `https://wa.me/${cleanNumber}?text=${text}`;
   };
 
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false);
     setActiveSection(id);
+
+    if (route.isNotFound) {
+      const nextUrl = buildLocalizedPath(
+        locale,
+        '/',
+        '',
+        id === 'hero' ? '' : `#${id}`
+      );
+      window.history.pushState(null, '', nextUrl);
+      setRoute(parseRoute(window.location.pathname));
+      window.setTimeout(() => {
+        if (id === 'hero') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        } else {
+          document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 60);
+      return;
+    }
+
+    if (typeof window !== 'undefined') {
+      const targetUrl = buildLocalizedPath(
+        locale,
+        '/',
+        window.location.search,
+        id === 'hero' ? '' : `#${id}`
+      );
+      if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== targetUrl) {
+        window.history.replaceState(null, '', targetUrl);
+      }
+    }
+
     const el = document.getElementById(id);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth' });
@@ -402,6 +530,11 @@ export default function App() {
         color: 'var(--text-primary)',
       }}
     >
+      <SeoManager
+        locale={locale}
+        basePath={route.basePath}
+        isNotFound={route.isNotFound}
+      />
       {/* Atmospheric Radial Depth derived strictly from theme palette */}
       <div
         aria-hidden="true"
@@ -420,18 +553,18 @@ export default function App() {
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="site-container h-20 flex items-center justify-between gap-4 sm:gap-8">
+        <div className="site-container h-20 flex items-center justify-between gap-2 sm:gap-6">
           {/* Logo / Brand Wordmark */}
           <a
-            href="#hero"
+            href={buildLocalizedPath(locale, '/', '', '#hero')}
             onClick={(e) => {
               e.preventDefault();
               scrollToSection('hero');
             }}
-            className="interactive-hover interactive-press inline-flex items-center gap-2 text-xl sm:text-2xl font-extrabold tracking-[-0.5px] shrink-0 min-h-[44px]"
+            className="interactive-hover interactive-press inline-flex items-center gap-1.5 sm:gap-2 text-lg sm:text-2xl font-extrabold tracking-[-0.5px] shrink-0 min-h-[44px]"
             style={{ color: 'var(--text-primary)' }}
           >
-            <span>{DESIGNER_PROFILE.wordmark.replace('.', '')}</span>
+            <span>{profile.wordmark.replace('.', '')}</span>
             <span
               className="w-2.5 h-2.5 rounded-full"
               style={{
@@ -442,9 +575,9 @@ export default function App() {
           </a>
 
           {/* Desktop Navigation Links with Sliding Underline & Active State */}
-          <nav aria-label="Main Navigation" className="hidden lg:flex items-center gap-3.5 xl:gap-5">
+          <nav aria-label={t('nav.mainLabel')} className="hidden lg:flex items-center gap-3 xl:gap-4">
             {NAV_ITEMS.map((nav) => {
-              const isActive = activeSection === nav.id;
+              const isActive = !route.isNotFound && activeSection === nav.id;
               return (
                 <button
                   key={nav.id}
@@ -455,18 +588,24 @@ export default function App() {
                     isActive ? 'is-active' : ''
                   }`}
                 >
-                  {nav.label}
+                  {t(nav.labelKey)}
                 </button>
               );
             })}
           </nav>
 
-          {/* Action Area: Theme Toggle, WhatsApp Button & Mobile Toggle */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+          {/* Action Area: Language Switcher, Theme Toggle, WhatsApp Button & Mobile Toggle */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <LanguageSwitcher
+              locale={locale}
+              basePath={route.basePath}
+              onSelectLocale={handleSwitchLocale}
+            />
+
             <ThemeToggle />
 
             <GlowAnchor
-              href={DESIGNER_PROFILE.whatsappUrl}
+              href={profile.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden sm:inline-flex items-center justify-center gap-2 px-5 min-h-[44px] rounded-full type-button whitespace-nowrap shrink-0"
@@ -477,7 +616,7 @@ export default function App() {
               }}
             >
               <MessageCircle className="w-4 h-4" />
-              <span>WhatsApp</span>
+              <span>{t('nav.whatsapp')}</span>
             </GlowAnchor>
 
             {/* Mobile menu toggle (>= 44x44px touch target) */}
@@ -490,7 +629,7 @@ export default function App() {
                 color: 'var(--text-primary)',
                 border: '1px solid var(--border-subtle)',
               }}
-              aria-label={mobileMenuOpen ? 'Close Menu' : 'Open Menu'}
+              aria-label={mobileMenuOpen ? t('nav.closeMenu') : t('nav.openMenu')}
               aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
@@ -507,9 +646,9 @@ export default function App() {
               borderBottom: '1px solid var(--border-subtle)',
             }}
           >
-            <nav className="site-container flex flex-col gap-2">
+            <nav aria-label={t('nav.mainLabel')} className="site-container flex flex-col gap-2">
               {NAV_ITEMS.map((nav) => {
-                const isActive = activeSection === nav.id;
+                const isActive = !route.isNotFound && activeSection === nav.id;
                 return (
                   <button
                     key={nav.id}
@@ -520,7 +659,7 @@ export default function App() {
                       isActive ? 'is-active' : ''
                     }`}
                   >
-                    {nav.label}
+                    {t(nav.labelKey)}
                   </button>
                 );
               })}
@@ -530,7 +669,7 @@ export default function App() {
                 style={{ borderTop: '1px solid var(--border-subtle)' }}
               >
                 <GlowAnchor
-                  href={DESIGNER_PROFILE.whatsappUrl}
+                  href={profile.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl type-button"
@@ -540,7 +679,7 @@ export default function App() {
                   }}
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Chat on WhatsApp</span>
+                  <span>{t('nav.chatWhatsApp')}</span>
                 </GlowAnchor>
               </div>
             </nav>
@@ -549,6 +688,13 @@ export default function App() {
       </header>
 
       <main className="relative z-10">
+        {route.isNotFound ? (
+          <NotFoundPage
+            onGoHome={() => scrollToSection('hero')}
+            onExploreProjects={() => scrollToSection('projects')}
+          />
+        ) : (
+        <>
         {/* 2. HERO SECTION */}
         <section
           id="hero"
@@ -574,24 +720,24 @@ export default function App() {
                     className="w-2 h-2 rounded-full shrink-0"
                     style={{ backgroundColor: 'var(--accent-text)' }}
                   />
-                  <span>{DESIGNER_PROFILE.eyebrow}</span>
+                  <span>{profile.eyebrow}</span>
                 </div>
 
                 <h1
                   className="type-h1 text-balance"
                   style={{ color: 'var(--text-primary)' }}
                 >
-                  I Craft{' '}
-                  <span className="text-gradient-accent">Visual Identities</span>{' '}
-                  That Make Brands{' '}
-                  <span className="text-gradient-accent">Unforgettable.</span>
+                  {t('hero.headlineBefore')}{' '}
+                  <span className="text-gradient-accent">{t('hero.headlineHighlight1')}</span>{' '}
+                  {t('hero.headlineMiddle')}{' '}
+                  <span className="text-gradient-accent">{t('hero.headlineHighlight2')}</span>
                 </h1>
 
                 <p
                   className="type-subtitle mt-6"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Specializing in distinctive visual identities, logos, comprehensive branding systems, and modern digital artwork. I help visionary founders and creative studios stand out with disciplined craft and visual clarity.
+                  {t('hero.subtitle')}
                 </p>
 
                 {/* Primary & Secondary CTAs (min 44x44px touch targets) */}
@@ -606,7 +752,7 @@ export default function App() {
                       border: '1px solid var(--accent-border)',
                     }}
                   >
-                    <span>Explore My Work</span>
+                    <span>{t('hero.ctaPrimary')}</span>
                     <ArrowRight className="w-4 h-4" />
                   </GlowButton>
                   <GlowButton
@@ -619,7 +765,7 @@ export default function App() {
                       border: '1px solid var(--border-strong)',
                     }}
                   >
-                    Let's Collaborate
+                    {t('hero.ctaSecondary')}
                   </GlowButton>
                 </div>
 
@@ -636,10 +782,10 @@ export default function App() {
                     style={{ backgroundColor: 'var(--accent-text)' }}
                   />
                   <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {DESIGNER_PROFILE.availability}
+                    {profile.availability}
                   </span>
                   <span aria-hidden="true">·</span>
-                  <span>{DESIGNER_PROFILE.location}</span>
+                  <span>{profile.location}</span>
                 </div>
               </div>
 
@@ -674,7 +820,7 @@ export default function App() {
                       <ResponsivePicture
                         asset={PORTFOLIO_IMAGES.portraitAsset}
                         customSrc={heroImgSrc}
-                        alt={`Foto profil ${DESIGNER_PROFILE.name} — Graphic Designer & Visual Artist`}
+                        alt={t('hero.portraitAlt', { name: profile.name })}
                         sizes="(max-width: 640px) 280px, (max-width: 1024px) 298px, 340px"
                         eager={true}
                         onError={handleHeroImgError}
@@ -700,17 +846,17 @@ export default function App() {
                           style={{ color: 'var(--accent-text)' }}
                         />
                         <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                          Creative Designer
+                          {t('hero.cardRole')}
                         </span>
                       </div>
                       <span
-                        className="px-2.5 py-1 rounded-md type-label uppercase"
+                        className="px-2.5 py-1 rounded-md type-label uppercase whitespace-nowrap"
                         style={{
                           backgroundColor: 'var(--accent-soft)',
                           color: 'var(--accent-text)',
                         }}
                       >
-                        Q4 / 2026
+                        {t('hero.cardQuarter')}
                       </span>
                     </div>
 
@@ -727,7 +873,7 @@ export default function App() {
                         style={{ backgroundColor: 'var(--accent-text)' }}
                       />
                       <span style={{ color: 'var(--text-secondary)' }}>
-                        Available for Projects · Accepting Client Briefs
+                        {t('hero.cardStatus')}
                       </span>
                     </div>
                   </GlowCard>
@@ -739,7 +885,7 @@ export default function App() {
 
         {/* 3. MARQUEE STRIP */}
         <section
-          aria-label="Discipline Marquee"
+          aria-label={t('marquee.ariaLabel')}
           className="py-4 overflow-hidden select-none"
           style={{
             backgroundColor: 'var(--accent-bg)',
@@ -755,7 +901,7 @@ export default function App() {
                 aria-hidden={copy === 1 ? 'true' : undefined}
                 className="flex items-center shrink-0"
               >
-                {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, index) => (
+                {[...marqueeItems, ...marqueeItems].map((item, index) => (
                   <div key={`${copy}-${index}`} className="flex items-center shrink-0">
                     <span className="px-6">{item}</span>
                     <span aria-hidden="true">✦</span>
@@ -782,13 +928,13 @@ export default function App() {
               <Reveal>
                 <div className="max-w-2xl mx-auto text-center mb-10 lg:mb-14">
                   <h2 className="type-h1 text-balance" style={{ color: 'var(--text-primary)' }}>
-                    <span className="text-gradient-accent">About Me</span>
+                    <span className="text-gradient-accent">{t('about.heading')}</span>
                   </h2>
                   <p
                     className="type-subtitle mt-4 text-balance"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    Crafting timeless visual identities and disciplined design systems that help brands stand out with clarity.
+                    {t('about.subtitle')}
                   </p>
                 </div>
               </Reveal>
@@ -802,9 +948,9 @@ export default function App() {
                       className="text-2xl sm:text-3xl lg:text-[2.125rem] font-extrabold tracking-[-0.75px] leading-tight text-balance"
                       style={{ color: 'var(--text-primary)' }}
                     >
-                      Hello, I&apos;m{' '}
+                      {t('about.greetingPrefix')}{' '}
                       <span className="text-gradient-accent">
-                        {DESIGNER_PROFILE.wordmark}
+                        {profile.wordmark}
                       </span>
                     </h3>
 
@@ -812,14 +958,14 @@ export default function App() {
                       className="type-body mt-5 max-w-[62ch]"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      {DESIGNER_PROFILE.bio1}
+                      {profile.bio1}
                     </p>
 
                     <p
                       className="type-body mt-4 max-w-[62ch]"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      {DESIGNER_PROFILE.bio2}
+                      {profile.bio2}
                     </p>
 
                     {/* Thin All-Around Bordered Italic Quote Box (no thick left bar) */}
@@ -836,7 +982,7 @@ export default function App() {
                         className="type-body italic"
                         style={{ color: 'var(--text-primary)' }}
                       >
-                        &ldquo;Form follows feeling. Rigor creates longevity.&rdquo;
+                        &ldquo;{t('about.quote')}&rdquo;
                       </p>
                     </GlowCard>
 
@@ -852,7 +998,7 @@ export default function App() {
                           border: '1px solid var(--accent-border)',
                         }}
                       >
-                        <span>Explore Projects</span>
+                        <span>{t('about.ctaPrimary')}</span>
                         <ArrowRight className="w-4 h-4" />
                       </GlowButton>
 
@@ -867,7 +1013,7 @@ export default function App() {
                         }}
                       >
                         <Mail className="w-4 h-4" style={{ color: 'var(--accent-text)' }} />
-                        <span>Let&apos;s Collaborate</span>
+                        <span>{t('about.ctaSecondary')}</span>
                       </GlowButton>
                     </div>
                   </div>
@@ -878,7 +1024,7 @@ export default function App() {
                       className="group relative flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-4"
                       tabIndex={0}
                       role="img"
-                      aria-label={`Portrait of ${DESIGNER_PROFILE.name}`}
+                      aria-label={t('about.portraitRoleLabel', { name: profile.name })}
                       style={{ outlineColor: 'var(--accent-text)' }}
                     >
                       {/* Soft Blurred Ambient Glow Halo behind portrait */}
@@ -907,7 +1053,7 @@ export default function App() {
                           <ResponsivePicture
                             asset={PORTFOLIO_IMAGES.portraitAsset}
                             customSrc={heroImgSrc}
-                            alt={`Portrait of ${DESIGNER_PROFILE.name} — Graphic Designer & Visual Artist`}
+                            alt={t('about.portraitAlt', { name: profile.name })}
                             sizes="(max-width: 640px) 256px, 320px"
                             onError={handleHeroImgError}
                             className="w-full h-full block transition-transform duration-500 ease-out group-hover:scale-105 group-focus-visible:scale-105"
@@ -925,7 +1071,7 @@ export default function App() {
 
               {/* Row 3: 3 Interactive Stat Cards (56px top spacing) */}
               <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
-                {STATS.map((stat, idx) => {
+                {stats.map((stat, idx) => {
                   const StatIcon =
                     stat.icon === 'clock'
                       ? Clock
@@ -934,7 +1080,7 @@ export default function App() {
                         : Award;
 
                   return (
-                    <Reveal key={stat.label} delayMs={120 + idx * 70}>
+                    <Reveal key={stat.icon} delayMs={120 + idx * 70}>
                       <GlowCard
                         interactive
                         glowSize={240}
@@ -947,7 +1093,11 @@ export default function App() {
                             scrollToSection(stat.targetSection);
                           }
                         }}
-                        aria-label={`${stat.value} ${stat.label} — go to ${stat.targetSection} section`}
+                        aria-label={t('about.statAriaLabel', {
+                          value: stat.value,
+                          label: stat.label,
+                          section: t(`nav.${stat.targetSection}`),
+                        })}
                         className="group h-full p-6 rounded-[24px] flex flex-col justify-between gap-6 cursor-pointer shadow-sm"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
@@ -1024,37 +1174,37 @@ export default function App() {
                     className="type-label uppercase tracking-[0.12em] mb-3"
                     style={{ color: 'var(--accent-text)' }}
                   >
-                    Disciplines & Capabilities
+                    {t('services.eyebrow')}
                   </div>
                   <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                    Services Engineered for Impact.
+                    {t('services.heading')}
                   </h2>
                 </div>
                 <p
                   className="type-subtitle md:max-w-md"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  Every service combines conceptual depth with immaculate vector and production execution, ensuring your brand resonates on every medium.
+                  {t('services.subtitle')}
                 </p>
               </div>
             </Reveal>
 
             {/* 1 col mobile -> 2 cols tablet -> 3 cols desktop */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {SERVICES.map((service, index) => (
+              {services.map((service, index) => (
                 <Reveal key={service.id} delayMs={index * 60}>
                   <GlowCard
                     interactive
-                    onClick={() => setSelectedService(service)}
+                    onClick={() => setSelectedServiceId(service.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setSelectedService(service);
+                        setSelectedServiceId(service.id);
                       }
                     }}
                     tabIndex={0}
                     role="button"
-                    aria-label={`Inspect service: ${service.title}`}
+                    aria-label={t('services.cardAriaLabel', { title: service.title })}
                     className="h-full p-6 sm:p-8 rounded-[24px] flex flex-col justify-between cursor-pointer"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
@@ -1131,7 +1281,7 @@ export default function App() {
                         className="inline-flex items-center gap-1.5 px-2 min-h-[44px] type-button"
                         style={{ color: 'var(--accent-text)' }}
                       >
-                        <span>Learn More</span>
+                        <span>{t('services.learnMore')}</span>
                         <ArrowRight className="w-4 h-4" />
                       </span>
                     </div>
@@ -1165,23 +1315,25 @@ export default function App() {
                       color: 'var(--accent-text)',
                     }}
                   >
-                    Curated Portfolio
+                    {t('work.eyebrow')}
                   </div>
                   <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                    Selected Works
+                    {t('work.heading')}
                   </h2>
                 </div>
                 <p
                   className="type-subtitle md:max-w-md"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  A curated selection of brand identities, packaging systems, visual guidelines, and digital artwork. All sample projects are clearly labeled placeholders.
+                  {t('work.subtitle')}
                 </p>
               </div>
             </Reveal>
 
             {/* Category Filter Chips (min 44px height + Edge Glow) */}
             <div
+              role="group"
+              aria-label={t('work.filterLabel')}
               className="flex flex-wrap items-center gap-3 pb-8 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
@@ -1191,6 +1343,7 @@ export default function App() {
                   <GlowButton
                     key={cat}
                     type="button"
+                    aria-pressed={isActive}
                     onClick={() => setActiveCategory(cat)}
                     className="px-5 min-h-[44px] rounded-full type-button whitespace-nowrap"
                     style={
@@ -1207,7 +1360,7 @@ export default function App() {
                           }
                     }
                   >
-                    {cat}
+                    {t(`work.categories.${cat}`)}
                   </GlowButton>
                 );
               })}
@@ -1220,16 +1373,16 @@ export default function App() {
                   <GlowCard
                     as="article"
                     interactive
-                    onClick={() => setSelectedProject(project)}
+                    onClick={() => setSelectedProjectId(project.id)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        setSelectedProject(project);
+                        setSelectedProjectId(project.id);
                       }
                     }}
                     tabIndex={0}
                     role="button"
-                    aria-label={`Inspect project: ${project.title}`}
+                    aria-label={t('work.cardAriaLabel', { title: project.title })}
                     className="group cursor-pointer rounded-[24px] overflow-hidden flex flex-col justify-between h-full shadow-sm"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
@@ -1240,7 +1393,10 @@ export default function App() {
                     <div className="relative aspect-[4/3] overflow-hidden">
                       <ResponsivePicture
                         asset={project.imageAsset}
-                        alt={`${project.title} — ${project.category} visual preview`}
+                        alt={t('work.imageAlt', {
+                          title: project.title,
+                          category: t(`work.categories.${project.category}`),
+                        })}
                         sizes="(max-width: 768px) 92vw, 45vw"
                         className="w-full h-full interactive-hover"
                         imgStyle={{ objectFit: 'cover', objectPosition: '50% 50%' }}
@@ -1254,7 +1410,7 @@ export default function App() {
                           color: 'var(--color-accent)',
                         }}
                       >
-                        {project.category}
+                        {t(`work.categories.${project.category}`)}
                       </div>
 
                       <div
@@ -1336,23 +1492,23 @@ export default function App() {
                   className="type-label uppercase tracking-[0.12em] mb-3"
                   style={{ color: 'var(--accent-text)' }}
                 >
-                  Methodology & Execution
+                  {t('process.eyebrow')}
                 </div>
                 <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                  Four Steps of Precision Craft
+                  {t('process.heading')}
                 </h2>
                 <p
                   className="type-subtitle mx-auto mt-4"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  A disciplined creative sequence balancing strategic clarity, collaborative exploration, and immaculate vector delivery.
+                  {t('process.subtitle')}
                 </p>
               </div>
             </Reveal>
 
             {/* 1 col mobile -> 2 cols tablet -> 4 cols desktop */}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
-              {PROCESS_STEPS.map((step, index) => (
+              {processSteps.map((step, index) => (
                 <Reveal key={step.step} delayMs={index * 70}>
                   <GlowCard
                     interactive
@@ -1445,23 +1601,23 @@ export default function App() {
                       color: 'var(--accent-text)',
                     }}
                   >
-                    Estimated Budget
+                    {t('pricing.eyebrow')}
                   </div>
                   <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                    Transparent Brand Design Packages
+                    {t('pricing.heading')}
                   </h2>
                   <p
                     className="type-subtitle mx-auto mt-4"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    Straightforward USD pricing structured for clarity, craft, and lasting brand equity.
+                    {t('pricing.subtitle')}
                   </p>
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
-                  {PRICING_PACKAGES.map((pkg) => {
+                  {pricingPackages.map((pkg) => {
                     const isFeatured = Boolean(pkg.featured);
-                    const isSelected = formState.budget === pkg.budgetOption;
+                    const isSelected = formState.budgetId === pkg.id;
                     return (
                       <GlowCard
                         key={pkg.id}
@@ -1532,7 +1688,7 @@ export default function App() {
                               className="type-label uppercase tracking-[0.08em]"
                               style={{ color: 'var(--text-secondary)' }}
                             >
-                              Includes
+                              {t('pricing.includes')}
                             </div>
                             {pkg.features.map((feature, fIdx) => (
                               <div
@@ -1553,7 +1709,7 @@ export default function App() {
                         <GlowButton
                           type="button"
                           onClick={() => {
-                            setFormState((prev) => ({ ...prev, budget: pkg.budgetOption }));
+                            setFormState((prev) => ({ ...prev, budgetId: pkg.id }));
                             const formEl = document.getElementById('inquiry-form');
                             if (formEl) {
                               formEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1597,24 +1753,24 @@ export default function App() {
                         color: 'var(--accent-text)',
                       }}
                     >
-                      Initiate a Collaboration
+                      {t('contact.eyebrow')}
                     </div>
 
                     <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                      Have a Project in Mind?
+                      {t('contact.heading')}
                     </h2>
 
                     <p
                       className="type-subtitle mt-4"
                       style={{ color: 'var(--text-secondary)' }}
                     >
-                      I collaborate with a select roster of clients each quarter. Whether you require a brand identity, packaging system, or visual direction, let's start a conversation.
+                      {t('contact.subtitle')}
                     </p>
 
                     <div className="mt-8 space-y-4">
                       {/* WhatsApp Direct */}
                       <GlowAnchor
-                        href={DESIGNER_PROFILE.whatsappUrl}
+                        href={profile.whatsappUrl}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-4"
@@ -1636,10 +1792,10 @@ export default function App() {
                           </div>
                           <div className="min-w-0">
                             <div className="type-label uppercase opacity-80">
-                              WhatsApp Direct
+                              {t('contact.whatsappDirect')}
                             </div>
                             <div className="type-h4 truncate">
-                              {DESIGNER_PROFILE.whatsappNumber}
+                              {profile.whatsappNumber}
                             </div>
                           </div>
                         </div>
@@ -1670,14 +1826,14 @@ export default function App() {
                               className="type-label uppercase"
                               style={{ color: 'var(--text-secondary)' }}
                             >
-                              Direct Email
+                              {t('contact.directEmail')}
                             </div>
                             <a
-                              href={`mailto:${DESIGNER_PROFILE.email}`}
+                              href={`mailto:${profile.email}`}
                               className="type-h4 block truncate interactive-hover hover:underline"
                               style={{ color: 'var(--text-primary)' }}
                             >
-                              {DESIGNER_PROFILE.email}
+                              {profile.email}
                             </a>
                           </div>
                         </div>
@@ -1690,8 +1846,8 @@ export default function App() {
                             color: 'var(--text-primary)',
                             border: '1px solid var(--border-subtle)',
                           }}
-                          aria-label="Copy email address"
-                          title="Copy email to clipboard"
+                          aria-label={t('contact.copyEmailAria')}
+                          title={t('contact.copyEmailTitle')}
                         >
                           {copiedEmail ? (
                             <Check className="w-4 h-4" />
@@ -1711,14 +1867,14 @@ export default function App() {
                         className="type-label uppercase mb-3"
                         style={{ color: 'var(--text-secondary)' }}
                       >
-                        Portfolio & Social Networks
+                        {t('contact.socialsHeading')}
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
                         {[
-                          { label: 'Behance', url: DESIGNER_PROFILE.socials.behance },
-                          { label: 'Instagram', url: DESIGNER_PROFILE.socials.instagram },
-                          { label: 'Fiverr', url: DESIGNER_PROFILE.socials.fiverr },
-                          { label: 'LinkedIn', url: DESIGNER_PROFILE.socials.linkedin },
+                          { label: 'Behance', url: profile.socials.behance },
+                          { label: 'Instagram', url: profile.socials.instagram },
+                          { label: 'Fiverr', url: profile.socials.fiverr },
+                          { label: 'LinkedIn', url: profile.socials.linkedin },
                         ].map((soc) => (
                           <GlowAnchor
                             key={soc.label}
@@ -1766,21 +1922,21 @@ export default function App() {
                         <CheckCircle2 className="w-9 h-9" />
                       </div>
                       <h3 className="type-h3" style={{ color: 'var(--text-primary)' }}>
-                        Inquiry Transmitted
+                        {t('contact.successHeading')}
                       </h3>
                       <p
                         className="type-body mt-3 max-w-md"
                         style={{ color: 'var(--text-secondary)' }}
                       >
-                        Thank you,{' '}
+                        {t('contact.successBodyBefore')}{' '}
                         <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                           {formState.name}
                         </span>
-                        . Your brief for{' '}
+                        {t('contact.successBodyMiddle')}{' '}
                         <span className="font-semibold" style={{ color: 'var(--accent-text)' }}>
-                          {formState.serviceType}
+                          {selectedServiceLabel}
                         </span>{' '}
-                        has been logged.
+                        {t('contact.successBodyAfter')}
                       </p>
 
                       <div
@@ -1794,7 +1950,7 @@ export default function App() {
                           className="type-caption mb-3"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          Want an instant reply? Send your pre-filled brief directly via WhatsApp:
+                          {t('contact.successWhatsAppPrompt')}
                         </p>
                         <GlowAnchor
                           href={constructWhatsAppUrl()}
@@ -1807,7 +1963,7 @@ export default function App() {
                           }}
                         >
                           <MessageCircle className="w-4 h-4" />
-                          <span>Open Pre-filled WhatsApp Chat</span>
+                          <span>{t('contact.successWhatsAppCta')}</span>
                         </GlowAnchor>
                       </div>
 
@@ -1818,28 +1974,28 @@ export default function App() {
                           setFormState({
                             name: '',
                             email: '',
-                            serviceType: 'Brand Identity Design',
-                            budget: 'Growth — Starting from $189',
+                            serviceId: services[0]?.id || 'brand-identity',
+                            budgetId: pricingPackages[1]?.id || 'growth',
                             message: '',
                           });
                         }}
                         className="mt-6 min-h-[44px] px-4 rounded-xl type-button"
                         style={{ color: 'var(--accent-text)' }}
                       >
-                        Send another inquiry
+                        {t('contact.sendAnother')}
                       </GlowButton>
                     </div>
                   ) : (
                     <form onSubmit={handleFormSubmit} noValidate className="space-y-6">
                       <div>
                         <h3 className="type-h3" style={{ color: 'var(--text-primary)' }}>
-                          Project Inquiry Form
+                          {t('contact.formHeading')}
                         </h3>
                         <p
                           className="type-caption mt-1.5"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          Fill out your project details below or message directly via WhatsApp.
+                          {t('contact.formSubtitle')}
                         </p>
                       </div>
 
@@ -1851,7 +2007,7 @@ export default function App() {
                             className="block type-label uppercase mb-2"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            Your Name *
+                            {t('contact.labelName')}
                           </label>
                           <input
                             type="text"
@@ -1868,7 +2024,7 @@ export default function App() {
                                 });
                               }
                             }}
-                            placeholder="Johnathan Doe"
+                            placeholder={t('contact.placeholderName')}
                             className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
@@ -1884,7 +2040,7 @@ export default function App() {
                               style={{ color: 'var(--accent-text)' }}
                             >
                               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                              <span>{formErrors.name}</span>
+                              <span>{t(`errors.${formErrors.name}`)}</span>
                             </p>
                           )}
                         </div>
@@ -1896,7 +2052,7 @@ export default function App() {
                             className="block type-label uppercase mb-2"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            Email Address *
+                            {t('contact.labelEmail')}
                           </label>
                           <input
                             type="email"
@@ -1913,7 +2069,7 @@ export default function App() {
                                 });
                               }
                             }}
-                            placeholder="john@company.com"
+                            placeholder={t('contact.placeholderEmail')}
                             className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
@@ -1929,7 +2085,7 @@ export default function App() {
                               style={{ color: 'var(--accent-text)' }}
                             >
                               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                              <span>{formErrors.email}</span>
+                              <span>{t(`errors.${formErrors.email}`)}</span>
                             </p>
                           )}
                         </div>
@@ -1943,14 +2099,14 @@ export default function App() {
                             className="block type-label uppercase mb-2"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            Service Discipline
+                            {t('contact.labelService')}
                           </label>
                           <select
                             id="serviceType"
                             name="serviceType"
-                            value={formState.serviceType}
+                            value={formState.serviceId}
                             onChange={(e) =>
-                              setFormState({ ...formState, serviceType: e.target.value })
+                              setFormState({ ...formState, serviceId: e.target.value })
                             }
                             className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                             style={{
@@ -1959,8 +2115,8 @@ export default function App() {
                               border: '1px solid var(--border-subtle)',
                             }}
                           >
-                            {SERVICES.map((service) => (
-                              <option key={service.id} value={service.title}>
+                            {services.map((service) => (
+                              <option key={service.id} value={service.id}>
                                 {service.title}
                               </option>
                             ))}
@@ -1974,14 +2130,17 @@ export default function App() {
                             className="block type-label uppercase mb-2"
                             style={{ color: 'var(--text-secondary)' }}
                           >
-                            Estimated Budget
+                            {t('contact.labelBudget')}
                           </label>
                           <select
                             id="budget"
                             name="budget"
-                            value={formState.budget}
+                            value={formState.budgetId}
                             onChange={(e) =>
-                              setFormState({ ...formState, budget: e.target.value })
+                              setFormState({
+                                ...formState,
+                                budgetId: e.target.value as 'starter' | 'growth' | 'premium',
+                              })
                             }
                             className="w-full px-4 min-h-[48px] rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                             style={{
@@ -1990,8 +2149,8 @@ export default function App() {
                               border: '1px solid var(--border-subtle)',
                             }}
                           >
-                            {PRICING_PACKAGES.map((pkg) => (
-                              <option key={pkg.id} value={pkg.budgetOption}>
+                            {pricingPackages.map((pkg) => (
+                              <option key={pkg.id} value={pkg.id}>
                                 {pkg.budgetOption}
                               </option>
                             ))}
@@ -2006,7 +2165,7 @@ export default function App() {
                           className="block type-label uppercase mb-2"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          Project Details & Timeline *
+                          {t('contact.labelMessage')}
                         </label>
                         <textarea
                           id="message"
@@ -2023,7 +2182,7 @@ export default function App() {
                               });
                             }
                           }}
-                          placeholder="Tell me about your brand, current challenges, target audience, and expected launch date..."
+                          placeholder={t('contact.placeholderMessage')}
                           className="w-full p-4 rounded-xl text-[0.9375rem] sm:text-base font-normal interactive-hover"
                           style={{
                             backgroundColor: 'var(--bg-section-alt)',
@@ -2039,7 +2198,7 @@ export default function App() {
                             style={{ color: 'var(--accent-text)' }}
                           >
                             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                            <span>{formErrors.message}</span>
+                            <span>{t(`errors.${formErrors.message}`)}</span>
                           </p>
                         )}
                       </div>
@@ -2054,7 +2213,7 @@ export default function App() {
                           border: '1px solid var(--accent-border)',
                         }}
                       >
-                        <span>Submit Inquiry</span>
+                        <span>{t('contact.submit')}</span>
                         <Send className="w-4 h-4" />
                       </GlowButton>
                     </form>
@@ -2064,6 +2223,8 @@ export default function App() {
             </Reveal>
           </div>
         </section>
+        </>
+        )}
       </main>
 
       {/* 9. FOOTER */}
@@ -2082,7 +2243,7 @@ export default function App() {
           >
             <div>
               <a
-                href="#hero"
+                href={buildLocalizedPath(locale, '/', '', '#hero')}
                 onClick={(e) => {
                   e.preventDefault();
                   scrollToSection('hero');
@@ -2090,26 +2251,26 @@ export default function App() {
                 className="inline-flex items-center gap-2 text-2xl font-extrabold tracking-[-0.5px] min-h-[44px] interactive-hover interactive-press"
                 style={{ color: 'var(--text-primary)' }}
               >
-                <span>{DESIGNER_PROFILE.wordmark.replace('.', '')}</span>
+                <span>{profile.wordmark.replace('.', '')}</span>
                 <span
                   className="w-2.5 h-2.5 rounded-full"
                   style={{ backgroundColor: 'var(--accent-bg)' }}
                 />
               </a>
               <p className="type-caption mt-2 max-w-sm">
-                Independent Graphic Designer & Visual Artist crafting distinct brand identities that endure.
+                {t('footer.tagline')}
               </p>
             </div>
 
-            <nav aria-label="Footer Links" className="flex flex-wrap items-center gap-4 sm:gap-5">
+            <nav aria-label={t('nav.footerLabel')} className="flex flex-wrap items-center gap-4 sm:gap-5">
               {NAV_ITEMS.map((nav) => (
                 <button
                   key={nav.id}
                   type="button"
                   onClick={() => scrollToSection(nav.id)}
-                  className={`nav-link ${activeSection === nav.id ? 'is-active' : ''}`}
+                  className={`nav-link ${!route.isNotFound && activeSection === nav.id ? 'is-active' : ''}`}
                 >
-                  {nav.label}
+                  {t(nav.labelKey)}
                 </button>
               ))}
             </nav>
@@ -2117,14 +2278,13 @@ export default function App() {
 
           <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 type-caption text-center sm:text-left">
             <p>
-              &copy; {new Date().getFullYear()}{' '}
-              <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {DESIGNER_PROFILE.wordmark.replace('.', '')}
-              </span>
-              . All rights reserved.
+              {t('footer.copyright', {
+                year: new Date().getFullYear(),
+                brand: profile.wordmark.replace('.', ''),
+              })}
             </p>
             <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 sm:gap-4">
-              <span>{DESIGNER_PROFILE.location}</span>
+              <span>{profile.location}</span>
               <span aria-hidden="true" className="hidden sm:inline">·</span>
               <GlowButton
                 type="button"
@@ -2136,7 +2296,7 @@ export default function App() {
                   border: '1px solid var(--border-subtle)',
                 }}
               >
-                <span>Back to Top</span>
+                <span>{t('footer.backToTop')}</span>
                 <ChevronUp className="w-4 h-4" />
               </GlowButton>
             </div>
@@ -2151,7 +2311,7 @@ export default function App() {
           aria-modal="true"
           aria-labelledby="project-modal-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedProject(null);
+            if (e.target === e.currentTarget) setSelectedProjectId(null);
           }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-md"
           style={{ backgroundColor: 'var(--backdrop-scrim)' }}
@@ -2173,7 +2333,7 @@ export default function App() {
                   className="type-label uppercase tabular-nums"
                   style={{ color: 'var(--accent-text)' }}
                 >
-                  {selectedProject.category} · {selectedProject.year}
+                  {t(`work.categories.${selectedProject.category}`)} · {selectedProject.year}
                 </span>
                 <h3
                   id="project-modal-title"
@@ -2185,14 +2345,14 @@ export default function App() {
               </div>
               <GlowButton
                 type="button"
-                onClick={() => setSelectedProject(null)}
+                onClick={() => setSelectedProjectId(null)}
                 className="w-11 h-11 rounded-full inline-flex items-center justify-center"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
                   border: '1px solid var(--border-subtle)',
                 }}
-                aria-label="Close project dialog"
+                aria-label={t('work.modalCloseAria')}
               >
                 <X className="w-5 h-5" />
               </GlowButton>
@@ -2208,7 +2368,10 @@ export default function App() {
               >
                 <ResponsivePicture
                   asset={selectedProject.imageAsset}
-                  alt={selectedProject.title}
+                  alt={t('work.imageAlt', {
+                    title: selectedProject.title,
+                    category: t(`work.categories.${selectedProject.category}`),
+                  })}
                   sizes="(max-width: 768px) 92vw, 800px"
                   className="w-full h-full"
                   imgStyle={{ objectFit: 'cover', objectPosition: '50% 50%' }}
@@ -2220,7 +2383,7 @@ export default function App() {
                   className="type-h4 mb-2"
                   style={{ color: 'var(--accent-text)' }}
                 >
-                  Project Overview & Concept
+                  {t('work.modalOverview')}
                 </h4>
                 <p
                   className="type-body"
@@ -2235,7 +2398,7 @@ export default function App() {
                   className="type-h4 mb-3"
                   style={{ color: 'var(--accent-text)' }}
                 >
-                  Scope & Deliverables
+                  {t('work.modalDeliverables')}
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {selectedProject.deliverables.map((deliv, idx) => (
@@ -2263,7 +2426,7 @@ export default function App() {
                   className="type-h4 mb-3"
                   style={{ color: 'var(--accent-text)' }}
                 >
-                  Palette System
+                  {t('work.modalPalette')}
                 </h4>
                 <div className="flex flex-wrap items-center gap-3">
                   {selectedProject.palette.map((hex, pIdx) => (
@@ -2307,7 +2470,7 @@ export default function App() {
               <GlowButton
                 type="button"
                 onClick={() => {
-                  setSelectedProject(null);
+                  setSelectedProjectId(null);
                   scrollToSection('contact');
                 }}
                 className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-xl type-button"
@@ -2316,7 +2479,7 @@ export default function App() {
                   color: 'var(--accent-on-bg)',
                 }}
               >
-                <span>Request Similar Project</span>
+                <span>{t('work.modalCta')}</span>
                 <ArrowRight className="w-4 h-4" />
               </GlowButton>
             </div>
@@ -2331,7 +2494,7 @@ export default function App() {
           aria-modal="true"
           aria-labelledby="service-modal-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedService(null);
+            if (e.target === e.currentTarget) setSelectedServiceId(null);
           }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-md"
           style={{ backgroundColor: 'var(--backdrop-scrim)' }}
@@ -2363,7 +2526,7 @@ export default function App() {
                     className="type-label uppercase tabular-nums"
                     style={{ color: 'var(--accent-text)' }}
                   >
-                    Discipline {selectedService.number}
+                    {t('services.modalDiscipline', { number: selectedService.number })}
                   </span>
                   <h3
                     id="service-modal-title"
@@ -2376,14 +2539,14 @@ export default function App() {
               </div>
               <GlowButton
                 type="button"
-                onClick={() => setSelectedService(null)}
+                onClick={() => setSelectedServiceId(null)}
                 className="w-11 h-11 rounded-full inline-flex items-center justify-center"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
                   border: '1px solid var(--border-subtle)',
                 }}
-                aria-label="Close service dialog"
+                aria-label={t('services.modalCloseAria')}
               >
                 <X className="w-5 h-5" />
               </GlowButton>
@@ -2399,7 +2562,7 @@ export default function App() {
                   className="type-h4 mb-3"
                   style={{ color: 'var(--accent-text)' }}
                 >
-                  Included In This Engagement
+                  {t('services.modalIncluded')}
                 </h4>
                 <div className="space-y-2">
                   {selectedService.deliverables.map((item, idx) => (
@@ -2429,7 +2592,7 @@ export default function App() {
                   border: '1px solid var(--border-subtle)',
                 }}
               >
-                <span style={{ color: 'var(--text-secondary)' }}>Estimated Timeline</span>
+                <span style={{ color: 'var(--text-secondary)' }}>{t('services.modalTimeline')}</span>
                 <span className="font-bold" style={{ color: 'var(--accent-text)' }}>
                   {selectedService.timeline}
                 </span>
@@ -2445,18 +2608,18 @@ export default function App() {
             >
               <GlowButton
                 type="button"
-                onClick={() => setSelectedService(null)}
+                onClick={() => setSelectedServiceId(null)}
                 className="min-h-[44px] px-4 rounded-xl type-button"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                Close
+                {t('services.modalClose')}
               </GlowButton>
               <GlowButton
                 type="button"
                 onClick={() => {
-                  const serviceName = selectedService.title;
-                  setSelectedService(null);
-                  setFormState((prev) => ({ ...prev, serviceType: serviceName }));
+                  const sId = selectedService.id;
+                  setSelectedServiceId(null);
+                  setFormState((prev) => ({ ...prev, serviceId: sId }));
                   scrollToSection('contact');
                 }}
                 className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-xl type-button"
@@ -2465,7 +2628,7 @@ export default function App() {
                   color: 'var(--accent-on-bg)',
                 }}
               >
-                <span>Book This Service</span>
+                <span>{t('services.modalBook')}</span>
                 <ArrowRight className="w-4 h-4" />
               </GlowButton>
             </div>

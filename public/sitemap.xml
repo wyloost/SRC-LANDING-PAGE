@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml"
+>
+  <url>
+    <loc>https://shakdsgn.com/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/id</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/about" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/about" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/id/about</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/about" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/about" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/about" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/services</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/services" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/services" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/services" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/id/services</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/services" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/services" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/services" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/projects</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/projects" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/projects" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/projects" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/id/projects</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/projects" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/projects" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/projects" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/process</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/process" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/process" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/process" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/id/process</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/process" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/process" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/process" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/contact</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/contact" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/contact" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/contact" />
+  </url>
+  <url>
+    <loc>https://shakdsgn.com/id/contact</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://shakdsgn.com/contact" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://shakdsgn.com/id/contact" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/contact" />
+  </url>
+</urlset>

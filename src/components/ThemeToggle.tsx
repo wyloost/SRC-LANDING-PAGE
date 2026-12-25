@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 import { useTheme } from './ThemeProvider';
 import { usePointerGlow } from './GlowCard';
 
 export function ThemeToggle({ className = '' }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
+  const { t } = useTranslation();
   const [mounted, setMounted] = useState(false);
   const { ref, handlePointerEnter, handlePointerMove } = usePointerGlow<HTMLButtonElement>();
 
@@ -26,7 +28,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
   }
 
   const isDark = resolvedTheme === 'dark';
-  const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  const label = isDark ? t('theme.switchToLight') : t('theme.switchToDark');
 
   return (
     <button

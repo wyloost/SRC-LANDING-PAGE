@@ -1,0 +1,154 @@
+{
+  "seo": {
+    "title": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
+    "description": "Portofolio pribadi Iskhak Abdul Latif (shakdsgn), seorang Graphic Designer & Visual Artist independen yang berfokus pada brand identity, packaging, sistem visual, dan digital art.",
+    "ogTitle": "SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist",
+    "ogDescription": "Saya merancang brand identity yang membuat brand Anda tak terlupakan. Branding, packaging, sistem visual, dan digital art.",
+    "ogImageAlt": "Foto profil Iskhak Abdul Latif — Graphic Designer & Visual Artist",
+    "notFoundTitle": "Halaman Tidak Ditemukan — SHAKDSGN.",
+    "notFoundDescription": "Halaman yang Anda cari tidak dapat ditemukan."
+  },
+  "theme": {
+    "switchToLight": "Ganti ke mode terang",
+    "switchToDark": "Ganti ke mode gelap"
+  },
+  "langSwitcher": {
+    "groupLabel": "Pilihan bahasa",
+    "switchToEn": "Ganti bahasa ke Inggris",
+    "switchToId": "Ganti bahasa ke Indonesia",
+    "en": "EN",
+    "id": "ID"
+  },
+  "nav": {
+    "mainLabel": "Navigasi Utama",
+    "footerLabel": "Tautan Footer",
+    "home": "Beranda",
+    "about": "Tentang",
+    "services": "Layanan",
+    "projects": "Proyek",
+    "process": "Proses",
+    "contact": "Kontak",
+    "whatsapp": "WhatsApp",
+    "chatWhatsApp": "Chat via WhatsApp",
+    "openMenu": "Buka Menu",
+    "closeMenu": "Tutup Menu"
+  },
+  "marquee": {
+    "ariaLabel": "Daftar Bidang Keahlian"
+  },
+  "hero": {
+    "headlineBefore": "Saya Merancang",
+    "headlineHighlight1": "Brand Identity",
+    "headlineMiddle": "yang Membuat Brand",
+    "headlineHighlight2": "Tak Terlupakan.",
+    "subtitle": "Berfokus pada brand identity yang berkarakter, logo, sistem branding menyeluruh, dan digital artwork modern. Saya membantu founder visioner dan studio kreatif tampil menonjol melalui eksekusi presisi dan kejelasan visual.",
+    "ctaPrimary": "Lihat Karya Saya",
+    "ctaSecondary": "Mari Berkolaborasi",
+    "portraitAlt": "Foto profil {{name}} — Graphic Designer & Visual Artist",
+    "cardRole": "Creative Designer",
+    "cardQuarter": "Q4 / 2026",
+    "cardStatus": "Tersedia untuk Proyek · Menerima Brief Klien"
+  },
+  "about": {
+    "heading": "Tentang Saya",
+    "subtitle": "Merancang brand identity yang timeless dan sistem desain terstruktur agar brand Anda tampil jelas dan berkarakter.",
+    "greetingPrefix": "Halo, saya",
+    "quote": "Bentuk mengikuti rasa. Ketelitian menciptakan daya tahan.",
+    "ctaPrimary": "Jelajahi Proyek",
+    "ctaSecondary": "Mari Berkolaborasi",
+    "portraitRoleLabel": "Foto profil {{name}}",
+    "portraitAlt": "Foto profil {{name}} — Graphic Designer & Visual Artist",
+    "statAriaLabel": "{{value}} {{label}} — menuju bagian {{section}}"
+  },
+  "services": {
+    "eyebrow": "Disiplin & Kapabilitas",
+    "heading": "Layanan yang Dirancang untuk Dampak Nyata.",
+    "subtitle": "Setiap layanan memadukan kedalaman konsep dengan eksekusi vector dan produksi yang rapi, memastikan brand Anda kuat di setiap media.",
+    "cardAriaLabel": "Lihat detail layanan: {{title}}",
+    "learnMore": "Selengkapnya",
+    "modalDiscipline": "Layanan {{number}}",
+    "modalIncluded": "Termasuk dalam Layanan Ini",
+    "modalTimeline": "Estimasi Waktu",
+    "modalClose": "Tutup",
+    "modalCloseAria": "Tutup dialog layanan",
+    "modalBook": "Pesan Layanan Ini"
+  },
+  "work": {
+    "eyebrow": "Portofolio Terkurasi",
+    "heading": "Karya Pilihan",
+    "subtitle": "Pilihan brand identity, sistem packaging, panduan visual, dan digital artwork. Semua proyek contoh diberi label placeholder dengan jelas.",
+    "filterLabel": "Filter proyek berdasarkan kategori",
+    "categories": {
+      "All": "Semua",
+      "Branding": "Branding",
+      "Logo Design": "Logo Design",
+      "Packaging": "Packaging",
+      "Digital Art": "Digital Art"
+    },
+    "cardAriaLabel": "Lihat proyek: {{title}}",
+    "imageAlt": "{{title}} — pratinjau visual {{category}}",
+    "modalOverview": "Ringkasan & Konsep Proyek",
+    "modalDeliverables": "Cakupan & Deliverables",
+    "modalPalette": "Sistem Warna",
+    "modalCloseAria": "Tutup dialog proyek",
+    "modalCta": "Minta Proyek Serupa"
+  },
+  "process": {
+    "eyebrow": "Metodologi & Eksekusi",
+    "heading": "Empat Langkah Kerja Presisi",
+    "subtitle": "Alur kreatif terstruktur yang menyeimbangkan kejelasan strategi, eksplorasi kolaboratif, dan hasil akhir vector yang rapi."
+  },
+  "pricing": {
+    "eyebrow": "Estimasi Anggaran",
+    "heading": "Paket Desain Brand Transparan",
+    "subtitle": "Harga USD yang jelas dan terstruktur untuk kualitas, ketelitian, serta nilai brand jangka panjang.",
+    "includes": "Termasuk"
+  },
+  "contact": {
+    "eyebrow": "Mulai Kolaborasi",
+    "heading": "Punya Proyek yang Ingin Dibahas?",
+    "subtitle": "Saya berkolaborasi dengan sejumlah klien terpilih setiap kuartal. Baik Anda membutuhkan brand identity, sistem packaging, maupun arah visual, mari mulai berdiskusi.",
+    "whatsappDirect": "WhatsApp Langsung",
+    "directEmail": "Email Langsung",
+    "copyEmailAria": "Salin alamat email",
+    "copyEmailTitle": "Salin email ke papan klip",
+    "socialsHeading": "Portofolio & Jejaring Sosial",
+    "formHeading": "Formulir Inquiry Proyek",
+    "formSubtitle": "Isi detail proyek Anda di bawah ini atau hubungi langsung melalui WhatsApp.",
+    "labelName": "Nama Anda *",
+    "placeholderName": "Budi Santoso",
+    "labelEmail": "Alamat Email *",
+    "placeholderEmail": "budi@perusahaan.com",
+    "labelService": "Jenis Layanan",
+    "labelBudget": "Estimasi Anggaran",
+    "labelMessage": "Detail Proyek & Timeline *",
+    "placeholderMessage": "Ceritakan tentang brand Anda, tantangan saat ini, target audiens, dan perkiraan tanggal peluncuran...",
+    "submit": "Kirim Inquiry",
+    "successHeading": "Inquiry Terkirim",
+    "successBodyBefore": "Terima kasih,",
+    "successBodyMiddle": ". Brief Anda untuk layanan",
+    "successBodyAfter": "telah tercatat.",
+    "successWhatsAppPrompt": "Ingin respons cepat? Kirim ringkasan brief Anda langsung melalui WhatsApp:",
+    "successWhatsAppCta": "Buka Chat WhatsApp Otomatis",
+    "sendAnother": "Kirim inquiry lain",
+    "whatsappPrefill": "Halo {{designer}}! Saya {{client}}. Saya tertarik dengan layanan {{service}} (Anggaran: {{budget}}). Detail: {{details}}",
+    "whatsappFallbackClient": "klien baru",
+    "whatsappFallbackDetails": "Saya ingin mendiskusikan proyek baru."
+  },
+  "footer": {
+    "tagline": "Graphic Designer & Visual Artist independen yang merancang brand identity berkarakter dan tahan lama.",
+    "copyright": "© {{year}} {{brand}}. Seluruh hak cipta dilindungi.",
+    "backToTop": "Kembali ke Atas"
+  },
+  "errors": {
+    "nameRequired": "Mohon isi nama Anda",
+    "emailRequired": "Mohon isi alamat email Anda",
+    "emailInvalid": "Mohon masukkan alamat email yang valid",
+    "messageRequired": "Mohon tuliskan ringkasan singkat proyek Anda",
+    "notFoundCode": "404",
+    "notFoundHeading": "Halaman Tidak Ditemukan",
+    "notFoundDescription": "Maaf, halaman yang Anda cari tidak tersedia atau mungkin telah dipindahkan. Anda dapat kembali ke beranda atau menjelajahi portofolio saya.",
+    "notFoundHomeCta": "Kembali ke Beranda",
+    "notFoundProjectsCta": "Jelajahi Proyek"
+  }
+}

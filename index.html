@@ -11,10 +11,13 @@
     <meta name="theme-color" content="#23363a" />
     <link rel="icon" type="image/png" href="/images/favicon.png" />
 
-    <!-- Prevent theme flash before hydration -->
+    <!-- Prevent theme flash & sync html lang before hydration (URL-driven, no redirects) -->
     <script>
       (function () {
         try {
+          var p = window.location.pathname || '/';
+          var isId = p === '/id' || p.indexOf('/id/') === 0;
+          document.documentElement.lang = isId ? 'id' : 'en';
           var stored = localStorage.getItem('theme');
           var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
           var theme = stored === 'light' || stored === 'dark' ? stored : (prefersDark ? 'dark' : 'light');
@@ -24,6 +27,12 @@
         } catch (e) {}
       })();
     </script>
+
+    <!-- Default Canonical & hreflang Alternates (updated dynamically per route/locale) -->
+    <link rel="canonical" href="https://shakdsgn.com/" />
+    <link rel="alternate" hreflang="en" href="https://shakdsgn.com/" />
+    <link rel="alternate" hreflang="id" href="https://shakdsgn.com/id" />
+    <link rel="alternate" hreflang="x-default" href="https://shakdsgn.com/" />
 
     <!-- Open Graph / Social Sharing -->
     <meta property="og:title" content="SHAKDSGN. — Iskhak Abdul Latif | Graphic Designer & Visual Artist" />
