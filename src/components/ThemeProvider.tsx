@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
 interface ThemeContextValue {
@@ -10,25 +10,21 @@ interface ThemeContextValue {
 }
 
 const STORAGE_KEY = 'theme';
+const DEFAULT_THEME: ThemeMode = 'dark';
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-function getSystemTheme(): ResolvedTheme {
-  if (typeof window === 'undefined') return 'dark';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
 function getStoredTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'system';
+  if (typeof window === 'undefined') return DEFAULT_THEME;
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+    if (stored === 'light' || stored === 'dark') {
       return stored;
     }
   } catch {
     // Ignore storage access errors in restricted environments
   }
-  return 'system';
+  return DEFAULT_THEME;
 }
 
 function applyDocumentTheme(resolved: ResolvedTheme) {
@@ -37,13 +33,15 @@ function applyDocumentTheme(resolved: ResolvedTheme) {
   root.classList.remove('light', 'dark');
   root.classList.add(resolved);
   root.style.colorScheme = resolved;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', resolved === 'dark' ? '#23363a' : '#f2f2f2');
+  }
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<ThemeMode>(() => getStoredTheme());
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
-
-  const resolvedTheme: ResolvedTheme = theme === 'system' ? systemTheme : theme;
+  const resolvedTheme: ResolvedTheme = theme;
 
   useEffect(() => {
     applyDocumentTheme(resolvedTheme);
@@ -51,11 +49,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-
-    const handleMediaChange = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? 'dark' : 'light');
-    };
 
     const handleStorageChange = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY) {
@@ -63,24 +56,21 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    media.addEventListener('change', handleMediaChange);
     window.addEventListener('storage', handleStorageChange);
     return () => {
-      media.removeEventListener('change', handleMediaChange);
       window.removeEventListener('storage', handleStorageChange);
     };
   }, []);
 
   const setTheme = useCallback((nextTheme: ThemeMode) => {
-    setThemeState(nextTheme);
+    const safeTheme: ThemeMode = nextTheme === 'light' ? 'light' : 'dark';
+    setThemeState(safeTheme);
     try {
-      window.localStorage.setItem(STORAGE_KEY, nextTheme);
+      window.localStorage.setItem(STORAGE_KEY, safeTheme);
     } catch {
       // Ignore storage access errors
     }
-    const nextResolved: ResolvedTheme =
-      nextTheme === 'system' ? getSystemTheme() : nextTheme;
-    applyDocumentTheme(nextResolved);
+    applyDocumentTheme(safeTheme);
   }, []);
 
   return (

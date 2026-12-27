@@ -833,10 +833,10 @@ export default function App() {
                   {/* Soft Radial Glow behind the Arch */}
                   <div
                     aria-hidden="true"
-                    className="absolute inset-x-0 top-6 bottom-2 rounded-t-full rounded-b-[32px] blur-3xl opacity-55 -z-20 pointer-events-none"
+                    className="absolute inset-x-0 top-6 bottom-2 rounded-t-full rounded-b-[32px] blur-3xl opacity-90 -z-20 pointer-events-none"
                     style={{
                       background:
-                        'radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--color-accent) 42%, transparent) 0%, transparent 72%)',
+                        'radial-gradient(circle at 50% 65%, color-mix(in srgb, var(--color-accent) 65%, transparent) 0%, transparent 72%)',
                     }}
                   />
 
@@ -1097,37 +1097,6 @@ export default function App() {
                         &ldquo;{t('about.quote')}&rdquo;
                       </p>
                     </GlowCard>
-
-                    {/* 2 Side-by-Side Action Buttons */}
-                    <div className="mt-8 flex flex-wrap items-center gap-3.5 sm:gap-4">
-                      <GlowButton
-                        type="button"
-                        onClick={() => scrollToSection('projects')}
-                        className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 rounded-full type-button"
-                        style={{
-                          backgroundColor: 'var(--accent-bg)',
-                          color: 'var(--accent-on-bg)',
-                          border: '1px solid var(--accent-border)',
-                        }}
-                      >
-                        <span>{t('about.ctaPrimary')}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </GlowButton>
-
-                      <GlowButton
-                        type="button"
-                        onClick={() => scrollToSection('contact')}
-                        className="inline-flex items-center justify-center gap-2.5 min-h-[48px] px-7 rounded-full type-button"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          border: '1px solid var(--border-strong)',
-                        }}
-                      >
-                        <Mail className="w-4 h-4" style={{ color: 'var(--accent-text)' }} />
-                        <span>{t('about.ctaSecondary')}</span>
-                      </GlowButton>
-                    </div>
                   </div>
 
                   {/* Right Column: Circular Profile Photo (256px mobile / 320px desktop) */}
@@ -1142,10 +1111,10 @@ export default function App() {
                       {/* Soft Blurred Ambient Glow Halo behind portrait */}
                       <div
                         aria-hidden="true"
-                        className="absolute -inset-4 sm:-inset-6 rounded-full blur-3xl opacity-55 transition-opacity duration-500 group-hover:opacity-80 group-focus-visible:opacity-80 pointer-events-none"
+                        className="absolute -inset-4 sm:-inset-6 rounded-full blur-3xl opacity-80 transition-opacity duration-500 group-hover:opacity-80 group-focus-visible:opacity-80 pointer-events-none"
                         style={{
                           background:
-                            'radial-gradient(circle, color-mix(in srgb, var(--color-accent) 48%, transparent) 0%, transparent 72%)',
+                            'radial-gradient(circle, color-mix(in srgb, var(--color-accent) 70%, transparent) 0%, transparent 72%)',
                         }}
                       />
 

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" suppressHydrationWarning>
+<html lang="en" class="dark" suppressHydrationWarning>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,7 +11,7 @@
     <meta name="theme-color" content="#23363a" />
     <link rel="icon" type="image/png" href="/images/favicon.png" />
 
-    <!-- Prevent theme flash & sync html lang before hydration (URL-driven, no redirects) -->
+    <!-- Prevent theme flash & sync html lang before hydration (Dark primary by default, ignores system theme) -->
     <script>
       (function () {
         try {
@@ -19,12 +19,19 @@
           var isId = p === '/id' || p.indexOf('/id/') === 0;
           document.documentElement.lang = isId ? 'id' : 'en';
           var stored = localStorage.getItem('theme');
-          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var theme = stored === 'light' || stored === 'dark' ? stored : (prefersDark ? 'dark' : 'light');
+          var theme = stored === 'light' ? 'light' : 'dark';
           document.documentElement.classList.remove('light', 'dark');
           document.documentElement.classList.add(theme);
           document.documentElement.style.colorScheme = theme;
-        } catch (e) {}
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) {
+            meta.setAttribute('content', theme === 'dark' ? '#23363a' : '#f2f2f2');
+          }
+        } catch (e) {
+          document.documentElement.classList.remove('light');
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
       })();
     </script>
 
