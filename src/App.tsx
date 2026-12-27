@@ -48,6 +48,7 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { SeoManager } from './components/SeoManager';
 import { NotFoundPage } from './components/NotFoundPage';
+import { ServicesSelector } from './components/ServicesSelector';
 import { HeroTypingLine } from './components/HeroTypingLine';
 import { CustomSelect } from './components/CustomSelect';
 
@@ -215,14 +216,10 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   const selectedProject = selectedProjectId
     ? projects.find((p) => p.id === selectedProjectId) ?? null
-    : null;
-  const selectedService = selectedServiceId
-    ? services.find((s) => s.id === selectedServiceId) ?? null
     : null;
 
   const [heroImgSrc, setHeroImgSrc] = useState<string>(
@@ -396,16 +393,15 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (selectedProjectId) setSelectedProjectId(null);
-      else if (selectedServiceId) setSelectedServiceId(null);
       else if (mobileMenuOpen) setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedProjectId, selectedServiceId, mobileMenuOpen]);
+  }, [selectedProjectId, mobileMenuOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const hasModal = Boolean(selectedProjectId || selectedServiceId);
+    const hasModal = Boolean(selectedProjectId);
     const previousOverflow = document.body.style.overflow;
     if (hasModal) {
       document.body.style.overflow = 'hidden';
@@ -413,7 +409,7 @@ export default function App() {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [selectedProjectId, selectedServiceId]);
+  }, [selectedProjectId]);
 
   const handleHeroImgError = () => {
     const fallbacks = [
@@ -1101,7 +1097,7 @@ export default function App() {
                     >
                       {t('about.greetingPrefix')}{' '}
                       <span className="text-gradient-accent">
-                        {profile.wordmark}
+                        Shak.
                       </span>
                     </h3>
 
@@ -1309,106 +1305,17 @@ export default function App() {
               </div>
             </Reveal>
 
-            {/* 1 col mobile -> 2 cols tablet -> 3 cols desktop */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {services.map((service, index) => (
-                <Reveal key={service.id} delayMs={index * 60}>
-                  <GlowCard
-                    interactive
-                    onClick={() => setSelectedServiceId(service.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedServiceId(service.id);
-                      }
-                    }}
-                    tabIndex={0}
-                    role="button"
-                    aria-label={t('services.cardAriaLabel', { title: service.title })}
-                    className="h-full p-6 sm:p-8 rounded-[24px] flex flex-col justify-between cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <div
-                          className="w-12 h-12 rounded-2xl flex items-center justify-center theme-surface"
-                          style={{
-                            backgroundColor: 'var(--bg-section-alt)',
-                            border: '1px solid var(--accent-border)',
-                          }}
-                        >
-                          {getServiceIcon(service.id)}
-                        </div>
-                        <span
-                          className="type-label font-extrabold tabular-nums"
-                          style={{ color: 'var(--accent-text)' }}
-                        >
-                          {service.number}
-                        </span>
-                      </div>
-
-                      <h3
-                        className="type-h3 mt-6"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {service.title}
-                      </h3>
-
-                      <p
-                        className="type-body mt-4"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {service.description}
-                      </p>
-
-                      <div
-                        className="mt-6 pt-5 space-y-2 theme-surface"
-                        style={{ borderTop: '1px solid var(--border-subtle)' }}
-                      >
-                        {service.deliverables.slice(0, 3).map((item, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center gap-2 type-caption"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            <Check
-                              className="w-4 h-4 shrink-0"
-                              style={{ color: 'var(--accent-text)' }}
-                            />
-                            <span className="truncate">{item}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div
-                      className="mt-6 pt-5 flex items-center justify-between gap-4 theme-surface"
-                      style={{ borderTop: '1px solid var(--border-subtle)' }}
-                    >
-                      <span
-                        className="type-caption font-semibold px-3 py-1.5 rounded-lg"
-                        style={{
-                          backgroundColor: 'var(--bg-section-alt)',
-                          color: 'var(--text-secondary)',
-                        }}
-                      >
-                        {service.timeline}
-                      </span>
-                      <span
-                        className="inline-flex items-center gap-1.5 px-2 min-h-[44px] type-button"
-                        style={{ color: 'var(--accent-text)' }}
-                      >
-                        <span>{t('services.learnMore')}</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </span>
-                    </div>
-                  </GlowCard>
-                </Reveal>
-              ))}
-            </div>
+            <Reveal delayMs={80}>
+              <ServicesSelector
+                services={services}
+                processSteps={processSteps}
+                getServiceIcon={getServiceIcon}
+                onInquireService={(serviceId) => {
+                  setFormState((prev) => ({ ...prev, serviceId }));
+                  scrollToSection('contact');
+                }}
+              />
+            </Reveal>
           </div>
         </section>
 
@@ -2605,154 +2512,6 @@ export default function App() {
         </div>
       )}
 
-      {/* SERVICE DETAILS MODAL */}
-      {selectedService && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="service-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedServiceId(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-md"
-          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
-        >
-          <div
-            className="rounded-[28px] w-full max-w-xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden theme-surface"
-            style={{
-              backgroundColor: 'var(--bg-page)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--accent-border)',
-            }}
-          >
-            <div
-              className="px-6 py-4 flex items-center justify-between gap-4 shrink-0 theme-surface"
-              style={{ borderBottom: '1px solid var(--border-subtle)' }}
-            >
-              <div className="flex items-center gap-3.5">
-                <div
-                  className="w-11 h-11 rounded-xl flex items-center justify-center"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    border: '1px solid var(--accent-border)',
-                  }}
-                >
-                  {getServiceIcon(selectedService.id)}
-                </div>
-                <div>
-                  <span
-                    className="type-label uppercase tabular-nums"
-                    style={{ color: 'var(--accent-text)' }}
-                  >
-                    {t('services.modalDiscipline', { number: selectedService.number })}
-                  </span>
-                  <h3
-                    id="service-modal-title"
-                    className="type-h3"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {selectedService.title}
-                  </h3>
-                </div>
-              </div>
-              <GlowButton
-                type="button"
-                onClick={() => setSelectedServiceId(null)}
-                className="w-11 h-11 rounded-full inline-flex items-center justify-center"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-                aria-label={t('services.modalCloseAria')}
-              >
-                <X className="w-5 h-5" />
-              </GlowButton>
-            </div>
-
-            <div className="p-6 overflow-y-auto space-y-6">
-              <p className="type-body" style={{ color: 'var(--text-secondary)' }}>
-                {selectedService.description}
-              </p>
-
-              <div>
-                <h4
-                  className="type-h4 mb-4"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  {t('services.modalIncluded')}
-                </h4>
-                <div className="space-y-2">
-                  {selectedService.deliverables.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl flex items-center gap-2.5 type-caption theme-surface"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <Check
-                        className="w-4 h-4 shrink-0"
-                        style={{ color: 'var(--accent-text)' }}
-                      />
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div
-                className="flex items-center justify-between p-4 rounded-xl type-caption theme-surface"
-                style={{
-                  backgroundColor: 'var(--bg-section-alt)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <span style={{ color: 'var(--text-secondary)' }}>{t('services.modalTimeline')}</span>
-                <span className="font-bold" style={{ color: 'var(--accent-text)' }}>
-                  {selectedService.timeline}
-                </span>
-              </div>
-            </div>
-
-            <div
-              className="px-6 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 theme-surface"
-              style={{
-                backgroundColor: 'var(--bg-section-alt)',
-                borderTop: '1px solid var(--border-subtle)',
-              }}
-            >
-              <GlowButton
-                type="button"
-                onClick={() => setSelectedServiceId(null)}
-                className="min-h-[44px] px-4 rounded-xl type-button"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {t('services.modalClose')}
-              </GlowButton>
-              <GlowButton
-                type="button"
-                onClick={() => {
-                  const sId = selectedService.id;
-                  setSelectedServiceId(null);
-                  setFormState((prev) => ({ ...prev, serviceId: sId }));
-                  scrollToSection('contact');
-                }}
-                className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-xl type-button"
-                style={{
-                  backgroundColor: 'var(--accent-bg)',
-                  color: 'var(--accent-on-bg)',
-                }}
-              >
-                <span>{t('services.modalBook')}</span>
-                <ArrowRight className="w-4 h-4" />
-              </GlowButton>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
