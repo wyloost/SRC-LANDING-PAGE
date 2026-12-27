@@ -76,7 +76,7 @@
   --text-input: 1rem;                                            /* 16px min to prevent mobile zoom */
 
   /* Shared Display Accent / Metric Tokens (no one-off utility sizes) */
-  --text-wordmark: clamp(1.125rem, 1.02rem + 0.45vw, 1.5rem);    /* 18px mobile -> 24px desktop */
+  --text-wordmark: clamp(1rem, 0.86rem + 0.58vw, 1.5rem);       /* 16px @320px -> 24px desktop */
   --text-metric: clamp(2rem, 1.75rem + 0.9vw, 2.5rem);           /* 32px mobile -> 40px desktop */
   --text-step: clamp(1.5rem, 1.35rem + 0.55vw, 1.875rem);        /* 24px mobile -> 30px desktop */
   --text-price: clamp(2.25rem, 1.95rem + 1.1vw, 3rem);           /* 36px mobile -> 48px desktop */
@@ -358,39 +358,14 @@ h1, h2, h3, h4, h5, h6, button, input, select, textarea, a, span, p {
 
 .site-container {
   width: 100%;
-  max-width: 1280px;
+  max-width: min(1360px, 100%);
   margin-left: auto;
   margin-right: auto;
-  padding-left: var(--space-16);
-  padding-right: var(--space-16);
+  padding-inline: clamp(1rem, 4vw, 4rem);
 }
 
-@media (min-width: 640px) {
-  .site-container {
-    padding-left: var(--space-24);
-    padding-right: var(--space-24);
-  }
-}
-
-@media (min-width: 768px) {
-  .site-container {
-    padding-left: var(--space-32);
-    padding-right: var(--space-32);
-  }
-}
-
-@media (min-width: 1024px) {
-  .site-container {
-    padding-left: var(--space-48);
-    padding-right: var(--space-48);
-  }
-}
-
-@media (min-width: 1280px) {
-  .site-container {
-    padding-left: var(--space-64);
-    padding-right: var(--space-64);
-  }
+.card-pad {
+  padding: clamp(1.25rem, 2.5vw, 2rem);
 }
 
 .section-space {
@@ -401,7 +376,28 @@ h1, h2, h3, h4, h5, h6, button, input, select, textarea, a, span, p {
 section[id],
 #contact,
 #inquiry-form {
-  scroll-margin-top: 96px;
+  scroll-margin-top: clamp(88px, 7vw, 100px);
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background-color: var(--accent-bg);
+  color: var(--accent-on-bg);
+  font-size: var(--text-button);
+  font-weight: var(--fw-bold);
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.35);
+  transition: top 160ms var(--ease-hover-in);
+}
+
+.skip-link:focus {
+  top: 16px;
+  outline: 2px solid var(--color-light);
+  outline-offset: 2px;
 }
 
 /* ==========================================================================
@@ -1075,11 +1071,11 @@ textarea:focus-visible {
 }
 
 .hero-portrait-clip-mask {
-  -webkit-mask-image: url('/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png');
+  -webkit-mask-image: url('/images/hero-portrait-cutout.webp');
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: bottom center;
   -webkit-mask-size: contain;
-  mask-image: url('/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png');
+  mask-image: url('/images/hero-portrait-cutout.webp');
   mask-repeat: no-repeat;
   mask-position: bottom center;
   mask-size: contain;

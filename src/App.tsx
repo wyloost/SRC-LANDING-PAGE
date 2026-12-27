@@ -599,6 +599,12 @@ export default function App() {
         color: 'var(--text-primary)',
       }}
     >
+      <a
+        href="#main-content"
+        className="skip-link"
+      >
+        {locale === 'id' ? 'Lewati ke konten utama' : 'Skip to main content'}
+      </a>
       <SeoManager
         locale={locale}
         basePath={route.basePath}
@@ -622,7 +628,7 @@ export default function App() {
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="site-container h-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-3 xl:gap-6">
+        <div className="site-container h-20 flex items-center justify-between max-[374px]:gap-1 gap-2 sm:gap-4 lg:gap-3 xl:gap-6">
           {/* Logo / Brand Wordmark */}
           <a
             href={buildLocalizedPath(locale, '/', '', '#hero')}
@@ -630,16 +636,17 @@ export default function App() {
               e.preventDefault();
               scrollToSection('hero');
             }}
-            className="interactive-hover interactive-press inline-flex items-center gap-2 sm:gap-2.5 type-wordmark shrink-0 h-11"
+            className="interactive-hover interactive-press inline-flex items-center gap-1.5 sm:gap-2.5 type-wordmark shrink-0 h-11"
             style={{ color: 'var(--text-primary)' }}
           >
             <img
-              src="/assets/aistudio/asette_logo_and_shape_for_background_267ff5e5.png"
+              src="/images/brand-logo-icon.webp"
               alt=""
               aria-hidden="true"
               width={24}
               height={27}
-              className="h-6 w-auto shrink-0 object-contain select-none"
+              decoding="async"
+              className="h-5 min-[375px]:h-6 w-auto shrink-0 object-contain select-none"
             />
             <span>{profile.wordmark.replace('.', '')}</span>
             <span
@@ -784,7 +791,7 @@ export default function App() {
         )}
       </header>
 
-      <main className={`relative z-10 ${isLangFading ? 'lang-fade-active' : ''}`}>
+      <main id="main-content" className={`relative z-10 ${isLangFading ? 'lang-fade-active' : ''}`}>
         {route.isNotFound ? (
           <NotFoundPage
             onGoHome={() => scrollToSection('hero')}
@@ -805,9 +812,10 @@ export default function App() {
         >
           {/* Subtle Green Gradient Glow on Right Side */}
           <img
-            src="/assets/aistudio/assete_gradient_background_6ebe92e6.png"
+            src="/images/hero-bg-glow.webp"
             alt=""
             aria-hidden="true"
+            decoding="async"
             className="hero-bg-glow pointer-events-none select-none absolute right-0 top-0 translate-x-[42%] -translate-y-[42%] w-[900px] sm:w-[1150px] lg:w-[1400px] xl:w-[1550px] max-w-none aspect-square object-contain z-0"
           />
 
@@ -869,9 +877,10 @@ export default function App() {
                   <div className="relative aspect-[3/4] w-full">
                     {/* Solid Mint Geometric Shape Behind Portrait */}
                     <img
-                      src="/assets/aistudio/asette_logo_and_shape_for_background_267ff5e5.png"
+                      src="/images/brand-shape.webp"
                       alt=""
                       aria-hidden="true"
+                      decoding="async"
                       className="hero-shape-layer pointer-events-none select-none absolute left-[14%] top-[-4.5%] w-[117%] max-w-none aspect-[1327/1485] object-contain z-0"
                     />
 
@@ -881,6 +890,8 @@ export default function App() {
                         <img
                           src={PORTFOLIO_IMAGES.portraitCutout}
                           alt={t('hero.portraitAlt', { name: profile.name })}
+                          width={1086}
+                          height={1448}
                           loading="eager"
                           decoding="async"
                           fetchPriority="high"
@@ -919,7 +930,7 @@ export default function App() {
 
                     {/* Floating Chip 1: Graphic Designer (mid-left edge, clear of face) */}
                     <div
-                      className="hero-chip-float absolute -left-2 sm:-left-5 top-[60%] z-30 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-float absolute left-0 sm:-left-5 top-[60%] z-30 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -931,7 +942,7 @@ export default function App() {
 
                     {/* Floating Chip 2: Available for Projects (lower-right edge, clear of face) */}
                     <div
-                      className="hero-chip-float-alt absolute -right-4 sm:-right-7 lg:-right-10 bottom-[21%] z-30 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-float-alt absolute right-0 sm:-right-7 lg:-right-10 bottom-[21%] z-30 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -1214,7 +1225,7 @@ export default function App() {
                           label: stat.label,
                           section: t(`nav.${stat.targetSection}`),
                         })}
-                        className="group h-full p-6 rounded-[24px] flex flex-col justify-between gap-6 cursor-pointer shadow-sm"
+                        className="group h-full p-5 lg:p-6 rounded-[24px] flex flex-col justify-between gap-6 cursor-pointer shadow-sm"
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           border: '1px solid var(--border-subtle)',
@@ -1251,7 +1262,7 @@ export default function App() {
                               {stat.label}
                             </div>
                             <p
-                              className="type-caption mt-1 truncate"
+                              className="type-caption mt-1 line-clamp-2"
                               style={{ color: 'var(--text-secondary)' }}
                             >
                               {stat.caption}
@@ -1361,7 +1372,7 @@ export default function App() {
             <div
               role="group"
               aria-label={t('work.filterLabel')}
-              className="flex flex-wrap items-center gap-3 pb-8 theme-surface"
+              className="flex flex-wrap items-center gap-2 sm:gap-3 pb-8 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               {categories.map((cat) => {
@@ -1372,7 +1383,7 @@ export default function App() {
                     type="button"
                     aria-pressed={isActive}
                     onClick={() => setActiveCategory(cat)}
-                    className="px-5 min-h-[44px] rounded-full type-button whitespace-nowrap"
+                    className="px-4 sm:px-5 min-h-[44px] rounded-full type-button whitespace-nowrap"
                     style={
                       isActive
                         ? {
@@ -1452,7 +1463,7 @@ export default function App() {
                     </div>
 
                     {/* Project Details */}
-                    <div className="p-6 sm:p-8 flex-1 flex flex-col justify-between">
+                    <div className="card-pad flex-1 flex flex-col justify-between">
                       <div>
                         <div
                           className="flex items-center justify-between type-caption mb-2"
@@ -1534,12 +1545,12 @@ export default function App() {
             </Reveal>
 
             {/* 1 col mobile -> 2 cols tablet -> 4 cols desktop */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 lg:gap-6">
               {processSteps.map((step, index) => (
                 <Reveal key={step.step} delayMs={index * 70}>
                   <GlowCard
                     interactive
-                    className="h-full p-6 sm:p-8 rounded-[24px] flex flex-col justify-between"
+                    className="h-full card-pad rounded-[24px] flex flex-col justify-between"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
                       border: '1px solid var(--border-subtle)',
@@ -1641,7 +1652,7 @@ export default function App() {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-7 items-stretch max-w-lg mx-auto lg:max-w-none">
                   {pricingPackages.map((pkg) => {
                     const isFeatured = Boolean(pkg.featured);
                     const isSelected = formState.budgetId === pkg.id;
@@ -1650,7 +1661,7 @@ export default function App() {
                         key={pkg.id}
                         interactive
                         glowSize={240}
-                        className={`relative p-6 sm:p-8 rounded-[24px] flex flex-col justify-between ${
+                        className={`relative card-pad rounded-[24px] flex flex-col justify-between ${
                           isFeatured ? 'shadow-xl' : 'shadow-sm'
                         }`}
                         style={{
@@ -1931,7 +1942,7 @@ export default function App() {
                 {/* Right Column: Project Inquiry Form */}
                 <GlowCard
                   interactive={false}
-                  className="lg:col-span-7 p-6 sm:p-10 rounded-[28px] shadow-lg"
+                  className="lg:col-span-7 card-pad rounded-[28px] shadow-lg"
                   style={{
                     backgroundColor: 'var(--bg-surface)',
                     color: 'var(--text-primary)',
@@ -1939,7 +1950,7 @@ export default function App() {
                   }}
                 >
                   {formSubmitted ? (
-                    <div className="py-10 text-center flex flex-col items-center">
+                    <div aria-live="polite" className="py-10 text-center flex flex-col items-center">
                       <div
                         className="w-16 h-16 rounded-full flex items-center justify-center mb-5"
                         style={{
@@ -2041,6 +2052,9 @@ export default function App() {
                             type="text"
                             id="name"
                             name="name"
+                            autoComplete="name"
+                            aria-invalid={Boolean(formErrors.name)}
+                            aria-describedby={formErrors.name ? 'name-error' : undefined}
                             value={formState.name}
                             onChange={(e) => {
                               setFormState({ ...formState, name: e.target.value });
@@ -2064,10 +2078,12 @@ export default function App() {
                           />
                           {formErrors.name && (
                             <p
+                              id="name-error"
+                              role="alert"
                               className="mt-1.5 flex items-center gap-1.5 type-caption font-semibold"
                               style={{ color: 'var(--accent-text)' }}
                             >
-                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               <span>{t(`errors.${formErrors.name}`)}</span>
                             </p>
                           )}
@@ -2086,6 +2102,9 @@ export default function App() {
                             type="email"
                             id="email"
                             name="email"
+                            autoComplete="email"
+                            aria-invalid={Boolean(formErrors.email)}
+                            aria-describedby={formErrors.email ? 'email-error' : undefined}
                             value={formState.email}
                             onChange={(e) => {
                               setFormState({ ...formState, email: e.target.value });
@@ -2109,10 +2128,12 @@ export default function App() {
                           />
                           {formErrors.email && (
                             <p
+                              id="email-error"
+                              role="alert"
                               className="mt-1.5 flex items-center gap-1.5 type-caption font-semibold"
                               style={{ color: 'var(--accent-text)' }}
                             >
-                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                               <span>{t(`errors.${formErrors.email}`)}</span>
                             </p>
                           )}
@@ -2183,6 +2204,8 @@ export default function App() {
                           id="message"
                           name="message"
                           rows={4}
+                          aria-invalid={Boolean(formErrors.message)}
+                          aria-describedby={formErrors.message ? 'message-error' : undefined}
                           value={formState.message}
                           onChange={(e) => {
                             setFormState({ ...formState, message: e.target.value });
@@ -2206,10 +2229,12 @@ export default function App() {
                         />
                         {formErrors.message && (
                           <p
+                            id="message-error"
+                            role="alert"
                             className="mt-1.5 flex items-center gap-1.5 type-caption font-semibold"
                             style={{ color: 'var(--accent-text)' }}
                           >
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                            <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                             <span>{t(`errors.${formErrors.message}`)}</span>
                           </p>
                         )}
@@ -2338,7 +2363,7 @@ export default function App() {
           onClick={(e) => {
             if (e.target === e.currentTarget) setSelectedProjectId(null);
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 backdrop-blur-md"
           style={{ backgroundColor: 'var(--backdrop-scrim)' }}
         >
           <div
@@ -2350,7 +2375,7 @@ export default function App() {
             }}
           >
             <div
-              className="px-6 py-4 sm:px-8 flex items-center justify-between gap-4 shrink-0 theme-surface"
+              className="px-5 py-4 sm:px-7 flex items-center justify-between gap-4 shrink-0 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               <div>
@@ -2383,7 +2408,7 @@ export default function App() {
               </GlowButton>
             </div>
 
-            <div className="p-6 sm:p-8 overflow-y-auto space-y-6">
+            <div className="p-5 sm:p-7 overflow-y-auto space-y-6">
               <div
                 className="rounded-2xl overflow-hidden aspect-[4/3]"
                 style={{
@@ -2483,7 +2508,7 @@ export default function App() {
             </div>
 
             <div
-              className="px-6 py-4 sm:px-8 flex flex-wrap items-center justify-between gap-3 shrink-0 theme-surface"
+              className="px-5 py-4 sm:px-7 flex flex-wrap items-center justify-between gap-3 shrink-0 theme-surface"
               style={{
                 backgroundColor: 'var(--bg-section-alt)',
                 borderTop: '1px solid var(--border-subtle)',

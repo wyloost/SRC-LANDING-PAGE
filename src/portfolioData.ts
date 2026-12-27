@@ -33,7 +33,8 @@ export interface ResponsiveImageAsset {
 // Image Assets (Modern AVIF / WebP responsive variants + fallback)
 export const PORTFOLIO_IMAGES = {
   portrait: '/images/profile-portrait-800.png?v=2',
-  portraitCutout: '/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png',
+  portraitCutout: '/images/hero-portrait-cutout.webp',
+  portraitCutoutFallback: '/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png',
   portraitAsset: {
     fallback: '/images/profile-portrait-800.png?v=2',
     webpSrcSet:

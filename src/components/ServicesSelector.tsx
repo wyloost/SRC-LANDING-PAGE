@@ -374,7 +374,7 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
               handleExpand();
             }
           }}
-          className="services-panel-enter group h-full p-6 sm:p-7 rounded-[24px] flex flex-col justify-between gap-5 cursor-pointer"
+          className="services-panel-enter group h-full p-5 sm:p-6 lg:p-7 rounded-[24px] flex flex-col justify-between gap-5 cursor-pointer"
           style={{
             backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--accent-border)',
@@ -449,7 +449,7 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
                     className="w-4 h-4 shrink-0"
                     style={{ color: 'var(--accent-text)' }}
                   />
-                  <span className="truncate">{item}</span>
+                  <span className="break-words leading-snug">{item}</span>
                 </div>
               ))}
             </div>
@@ -482,13 +482,15 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
         </GlowCard>
       </div>
 
-      {/* Right: Vertically Stacked Compact Selectable Cards */}
+      {/* Right: Vertically Stacked Compact Selectable Cards (2-col balanced grid on tablet) */}
       <div
         role="group"
         aria-label={t('services.heading')}
-        className="lg:col-span-5 flex flex-col justify-between gap-2.5"
+        className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-col lg:justify-between gap-2.5"
       >
-        {remainingServices.map((service) => (
+        {remainingServices.map((service, idx) => {
+          const isLastOdd = remainingServices.length % 2 === 1 && idx === remainingServices.length - 1;
+          return (
           <GlowCard
             key={service.id}
             interactive
@@ -502,7 +504,9 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
                 handleSelectService(service.id);
               }
             }}
-            className="group flex-1 min-h-[64px] px-4 py-3 rounded-[18px] flex items-center justify-between gap-3 cursor-pointer"
+            className={`group lg:flex-1 min-h-[64px] px-3.5 sm:px-4 py-3 rounded-[18px] flex items-center justify-between gap-2.5 sm:gap-3 cursor-pointer ${
+              isLastOdd ? 'sm:col-span-2 lg:col-span-1' : ''
+            }`.trim()}
             style={{
               backgroundColor: 'var(--bg-surface)',
               border: '1px solid var(--border-subtle)',
@@ -519,7 +523,7 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
                 {getServiceIcon(service.id)}
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-baseline gap-2 min-w-0">
                   <span
                     className="type-label font-extrabold tabular-nums shrink-0"
                     style={{ color: 'var(--accent-text)' }}
@@ -527,14 +531,14 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
                     {service.number}
                   </span>
                   <span
-                    className="type-button font-semibold truncate"
+                    className="type-button font-semibold line-clamp-2 sm:truncate leading-snug"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {service.title}
                   </span>
                 </div>
                 <span
-                  className="type-caption block truncate"
+                  className="type-caption block truncate mt-0.5"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {service.timeline}
@@ -548,7 +552,8 @@ export const ServicesSelector: React.FC<ServicesSelectorProps> = ({
               style={{ color: 'var(--accent-text)' }}
             />
           </GlowCard>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
