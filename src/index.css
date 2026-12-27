@@ -1086,6 +1086,203 @@ textarea:focus-visible {
   clip-path: inset(51% 0 0 0);
 }
 
+/* ==========================================================================
+   6B. SCOPED HERO LAYOUT OVERRIDES — TABLET & MOBILE ONLY
+   Base and desktop (pointer: fine) styles remain completely untouched.
+   ========================================================================== */
+
+/* A) TABLET (touch devices >= 768px) */
+@media (pointer: coarse) and (min-width: 768px) {
+  #hero {
+    min-height: calc(100svh - 80px);
+    height: auto;
+    margin-top: 0;
+    padding-top: 32px;
+    padding-bottom: 32px;
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+  }
+
+  #hero .hero-grid {
+    grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
+    column-gap: max(32px, 2.5rem);
+    row-gap: 0;
+    align-content: center;
+    min-height: calc(100svh - 80px - 64px);
+  }
+
+  #hero .hero-group-top {
+    grid-column: 1;
+    grid-row: 1;
+    order: 1;
+    align-self: end;
+    padding-top: 0;
+    min-width: 0;
+  }
+
+  #hero .hero-group-bottom {
+    grid-column: 1;
+    grid-row: 2;
+    order: 2;
+    align-self: start;
+    padding-bottom: 0;
+    min-width: 0;
+  }
+
+  #hero .hero-group-portrait {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    order: 3;
+    align-self: end;
+    justify-self: center;
+    width: 100%;
+    padding: 0;
+    margin-bottom: -32px;
+    min-width: 0;
+  }
+
+  #hero .hero-portrait-frame {
+    width: min(100%, calc((100svh - 80px - 32px) * 0.75));
+    max-width: 100%;
+    max-height: calc(100svh - 80px - 32px);
+    transform: none;
+    margin-inline: auto;
+  }
+
+  #hero .hero-portrait-stage {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    max-height: calc(100svh - 80px - 32px);
+  }
+
+  #hero .hero-chip-left {
+    left: 8px;
+    right: auto;
+    max-width: calc(100% - 16px);
+  }
+
+  #hero .hero-chip-right {
+    right: 8px;
+    left: auto;
+    max-width: calc(100% - 16px);
+  }
+}
+
+/* A2) TABLET PORTRAIT (touch devices >= 768px in portrait) */
+@media (pointer: coarse) and (min-width: 768px) and (orientation: portrait) {
+  #hero {
+    align-items: stretch;
+  }
+
+  #hero .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    row-gap: 24px;
+    align-content: start;
+  }
+
+  #hero .hero-group-top {
+    grid-column: 1;
+    grid-row: 1;
+    order: 1;
+    align-self: auto;
+  }
+
+  #hero .hero-group-bottom {
+    grid-column: 1;
+    grid-row: 2;
+    order: 2;
+    align-self: auto;
+  }
+
+  #hero .hero-group-portrait {
+    grid-column: 1;
+    grid-row: 3;
+    order: 3;
+    align-self: end;
+    justify-self: center;
+    margin-bottom: -32px;
+    padding: 0;
+  }
+
+  #hero .hero-portrait-frame {
+    width: min(100%, 480px, calc((100svh - 80px - 32px) * 0.75));
+    max-height: calc(100svh - 80px - 32px);
+  }
+}
+
+/* B) MOBILE (<= 767px) */
+@media (max-width: 767px) {
+  .site-container {
+    padding-inline: 20px;
+  }
+
+  #hero {
+    overflow-x: clip;
+  }
+
+  #hero .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 18px;
+  }
+
+  #hero .hero-group-top {
+    display: contents;
+  }
+
+  #hero .hero-badge {
+    order: 1;
+    margin: 0;
+  }
+
+  #hero .hero-headline {
+    order: 2;
+    font-size: clamp(2rem, 9vw, 2.75rem);
+    margin: 0;
+  }
+
+  #hero .hero-group-portrait {
+    order: 3;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    justify-self: center;
+    width: 100%;
+    min-width: 0;
+  }
+
+  #hero .hero-portrait-frame {
+    width: min(100%, 360px);
+    max-width: 100%;
+    transform: none;
+    margin-inline: auto;
+  }
+
+  #hero .hero-chip-left {
+    left: 8px;
+    right: auto;
+    max-width: calc(100% - 16px);
+  }
+
+  #hero .hero-chip-right {
+    right: 8px;
+    left: auto;
+    max-width: calc(100% - 16px);
+  }
+
+  #hero .hero-typing-wrap {
+    order: 4;
+    margin: 0;
+  }
+
+  #hero .hero-group-bottom {
+    order: 5;
+    padding-bottom: 24px;
+    min-width: 0;
+  }
+}
+
 /* Custom transparent WhatsApp logo inheriting currentColor */
 .whatsapp-icon {
   display: inline-block;

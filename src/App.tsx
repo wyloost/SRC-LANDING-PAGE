@@ -820,11 +820,11 @@ export default function App() {
           />
 
           <div className="site-container relative z-10 w-full">
-            <div className="grid grid-cols-1 lg:grid-cols-[53fr_47fr] gap-y-5 lg:gap-y-0 gap-x-10 xl:gap-x-12">
+            <div className="hero-grid grid grid-cols-1 lg:grid-cols-[53fr_47fr] gap-y-5 lg:gap-y-0 gap-x-10 xl:gap-x-12">
               {/* Group 1 (Mobile: 1st | Desktop: Left top): Role Label, 3-Line Headline & Typing Line */}
-              <div className="order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-2 flex flex-col justify-end min-w-0">
+              <div className="hero-group-top order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-2 flex flex-col justify-end min-w-0">
                 <div
-                  className="hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
+                  className="hero-badge hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
                   style={{
                     backgroundColor: 'var(--accent-soft)',
                     border: '1px solid var(--accent-border)',
@@ -857,7 +857,7 @@ export default function App() {
                   </span>
                 </h1>
 
-                <div className="hero-fade-up" style={{ animationDelay: '180ms' }}>
+                <div className="hero-typing-wrap hero-fade-up" style={{ animationDelay: '180ms' }}>
                   <HeroTypingLine
                     prefix={t('hero.typingLabel')}
                     roles={
@@ -868,13 +868,13 @@ export default function App() {
               </div>
 
               {/* Group 2 (Mobile: 2nd | Desktop: Right full-height): Portrait with Layered Geometric Shapes Flush to Ticker */}
-              <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-center lg:pr-16 xl:pr-24 pt-2 sm:pt-3 lg:pt-4">
+              <div className="hero-group-portrait order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-center lg:pr-16 xl:pr-24 pt-2 sm:pt-3 lg:pt-4">
                 <div
                   ref={heroParallaxRef}
-                  className="relative w-full max-w-[248px] sm:max-w-[320px] lg:max-w-[400px] xl:max-w-[450px] -translate-x-[6%] sm:-translate-x-[5%] lg:-translate-x-4 xl:-translate-x-6"
+                  className="hero-portrait-frame relative w-full max-w-[248px] sm:max-w-[320px] lg:max-w-[400px] xl:max-w-[450px] -translate-x-[6%] sm:-translate-x-[5%] lg:-translate-x-4 xl:-translate-x-6"
                 >
                   {/* Portrait Composition Stack (bottom edge flush with ticker) */}
-                  <div className="relative aspect-[3/4] w-full">
+                  <div className="hero-portrait-stage relative aspect-[3/4] w-full">
                     {/* Solid Mint Geometric Shape Behind Portrait */}
                     <img
                       src="/images/brand-shape.webp"
@@ -930,7 +930,7 @@ export default function App() {
 
                     {/* Floating Chip 1: Graphic Designer (mid-left edge, clear of face) */}
                     <div
-                      className="hero-chip-float absolute left-0 sm:-left-5 top-[60%] z-30 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-left hero-chip-float absolute left-0 sm:-left-5 top-[60%] z-30 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -942,7 +942,7 @@ export default function App() {
 
                     {/* Floating Chip 2: Available for Projects (lower-right edge, clear of face) */}
                     <div
-                      className="hero-chip-float-alt absolute right-0 sm:-right-7 lg:-right-10 bottom-[21%] z-30 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-right hero-chip-float-alt absolute right-0 sm:-right-7 lg:-right-10 bottom-[21%] z-30 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -964,7 +964,7 @@ export default function App() {
               </div>
 
               {/* Group 3 (Mobile: 3rd | Desktop: Left bottom): Description, CTAs & Social Links */}
-              <div className="order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-6 sm:pb-8 lg:pb-10 xl:pb-12 flex flex-col min-w-0">
+              <div className="hero-group-bottom order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-6 sm:pb-8 lg:pb-10 xl:pb-12 flex flex-col min-w-0">
                 <p
                   className="type-subtitle hero-fade-up mt-0 lg:mt-4"
                   style={{
