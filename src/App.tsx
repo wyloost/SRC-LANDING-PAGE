@@ -49,6 +49,7 @@ import { LanguageSwitcher } from './components/LanguageSwitcher';
 import { SeoManager } from './components/SeoManager';
 import { NotFoundPage } from './components/NotFoundPage';
 import { HeroTypingLine } from './components/HeroTypingLine';
+import { CustomSelect } from './components/CustomSelect';
 
 const NAV_ITEMS = [
   { id: 'hero', labelKey: 'nav.home' },
@@ -623,7 +624,7 @@ export default function App() {
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
-        <div className="site-container h-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-6">
+        <div className="site-container h-20 flex items-center justify-between gap-2 sm:gap-4 lg:gap-3 xl:gap-6">
           {/* Logo / Brand Wordmark */}
           <a
             href={buildLocalizedPath(locale, '/', '', '#hero')}
@@ -645,27 +646,37 @@ export default function App() {
           </a>
 
           {/* Desktop Navigation Links with Sliding Underline & Active State */}
-          <nav aria-label={t('nav.mainLabel')} className="hidden lg:flex items-center gap-2 xl:gap-4">
+          <nav aria-label={t('nav.mainLabel')} className="hidden lg:flex items-center gap-1 xl:gap-4 min-w-0">
             {NAV_ITEMS.map((nav) => {
               const isActive = !route.isNotFound && activeSection === nav.id;
+              const href = buildLocalizedPath(
+                locale,
+                '/',
+                '',
+                nav.id === 'hero' ? '' : `#${nav.id}`
+              );
               return (
-                <button
+                <a
                   key={nav.id}
-                  type="button"
-                  onClick={() => scrollToSection(nav.id)}
+                  href={href}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                    e.preventDefault();
+                    scrollToSection(nav.id);
+                  }}
                   aria-current={isActive ? 'page' : undefined}
                   className={`nav-link h-11 whitespace-nowrap shrink-0 ${
                     isActive ? 'is-active' : ''
                   }`}
                 >
                   {t(nav.labelKey)}
-                </button>
+                </a>
               );
             })}
           </nav>
 
           {/* Action Area: Language Switcher, Theme Toggle, WhatsApp Button & Mobile Toggle */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-2 xl:gap-2.5 shrink-0">
             <LanguageSwitcher
               locale={locale}
               basePath={route.basePath}
@@ -678,7 +689,7 @@ export default function App() {
               href={profile.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center justify-center gap-2 px-4 xl:px-5 h-11 rounded-xl type-button whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center gap-2 px-3.5 xl:px-5 h-11 rounded-xl type-button whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--accent-bg)',
                 color: 'var(--accent-on-bg)',
@@ -719,18 +730,28 @@ export default function App() {
             <nav aria-label={t('nav.mainLabel')} className="site-container flex flex-col gap-2">
               {NAV_ITEMS.map((nav) => {
                 const isActive = !route.isNotFound && activeSection === nav.id;
+                const href = buildLocalizedPath(
+                  locale,
+                  '/',
+                  '',
+                  nav.id === 'hero' ? '' : `#${nav.id}`
+                );
                 return (
-                  <button
+                  <a
                     key={nav.id}
-                    type="button"
-                    onClick={() => scrollToSection(nav.id)}
+                    href={href}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      scrollToSection(nav.id);
+                    }}
                     aria-current={isActive ? 'page' : undefined}
                     className={`nav-link text-left justify-start px-3 min-h-[44px] rounded-lg ${
                       isActive ? 'is-active' : ''
                     }`}
                   >
                     {t(nav.labelKey)}
-                  </button>
+                  </a>
                 );
               })}
 
@@ -1659,9 +1680,9 @@ export default function App() {
           </div>
         </section>
 
-        {/* 8. CONTACT SECTION */}
+        {/* 8. PRICING & CONTACT SECTION */}
         <section
-          id="contact"
+          id="pricing"
           className="section-space theme-surface"
           style={{
             backgroundColor: 'var(--bg-section-alt)',
@@ -1821,8 +1842,9 @@ export default function App() {
               </div>
             </Reveal>
 
-            <Reveal>
-              <div id="inquiry-form" className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+            <div id="contact" className="scroll-mt-24">
+              <Reveal>
+                <div id="inquiry-form" className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
                 {/* Left Column: Direct Channels */}
                 <div className="lg:col-span-5 flex flex-col justify-between">
                   <div>
@@ -2182,26 +2204,18 @@ export default function App() {
                           >
                             {t('contact.labelService')}
                           </label>
-                          <select
+                          <CustomSelect
                             id="serviceType"
                             name="serviceType"
                             value={formState.serviceId}
-                            onChange={(e) =>
-                              setFormState({ ...formState, serviceId: e.target.value })
+                            onChange={(val) =>
+                              setFormState({ ...formState, serviceId: val })
                             }
-                            className="w-full px-4 min-h-[48px] rounded-xl type-input interactive-hover"
-                            style={{
-                              backgroundColor: 'var(--bg-section-alt)',
-                              color: 'var(--text-primary)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            {services.map((service) => (
-                              <option key={service.id} value={service.id}>
-                                {service.title}
-                              </option>
-                            ))}
-                          </select>
+                            options={services.map((service) => ({
+                              value: service.id,
+                              label: service.title,
+                            }))}
+                          />
                         </div>
 
                         {/* Budget Tier */}
@@ -2213,29 +2227,21 @@ export default function App() {
                           >
                             {t('contact.labelBudget')}
                           </label>
-                          <select
+                          <CustomSelect
                             id="budget"
                             name="budget"
                             value={formState.budgetId}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               setFormState({
                                 ...formState,
-                                budgetId: e.target.value as 'starter' | 'growth' | 'premium',
+                                budgetId: val as 'starter' | 'growth' | 'premium',
                               })
                             }
-                            className="w-full px-4 min-h-[48px] rounded-xl type-input interactive-hover"
-                            style={{
-                              backgroundColor: 'var(--bg-section-alt)',
-                              color: 'var(--text-primary)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            {pricingPackages.map((pkg) => (
-                              <option key={pkg.id} value={pkg.id}>
-                                {pkg.budgetOption}
-                              </option>
-                            ))}
-                          </select>
+                            options={pricingPackages.map((pkg) => ({
+                              value: pkg.id,
+                              label: pkg.budgetOption,
+                            }))}
+                          />
                         </div>
                       </div>
 
@@ -2301,7 +2307,8 @@ export default function App() {
                   )}
                 </GlowCard>
               </div>
-            </Reveal>
+              </Reveal>
+            </div>
           </div>
         </section>
         </>
@@ -2344,16 +2351,28 @@ export default function App() {
             </div>
 
             <nav aria-label={t('nav.footerLabel')} className="flex flex-wrap items-center gap-4 sm:gap-5">
-              {NAV_ITEMS.map((nav) => (
-                <button
-                  key={nav.id}
-                  type="button"
-                  onClick={() => scrollToSection(nav.id)}
-                  className={`nav-link ${!route.isNotFound && activeSection === nav.id ? 'is-active' : ''}`}
-                >
-                  {t(nav.labelKey)}
-                </button>
-              ))}
+              {NAV_ITEMS.map((nav) => {
+                const href = buildLocalizedPath(
+                  locale,
+                  '/',
+                  '',
+                  nav.id === 'hero' ? '' : `#${nav.id}`
+                );
+                return (
+                  <a
+                    key={nav.id}
+                    href={href}
+                    onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                      e.preventDefault();
+                      scrollToSection(nav.id);
+                    }}
+                    className={`nav-link ${!route.isNotFound && activeSection === nav.id ? 'is-active' : ''}`}
+                  >
+                    {t(nav.labelKey)}
+                  </a>
+                );
+              })}
             </nav>
           </div>
 

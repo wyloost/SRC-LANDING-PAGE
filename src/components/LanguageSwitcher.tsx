@@ -61,7 +61,7 @@ export function LanguageSwitcher({
       onPointerMove={handlePointerMove}
       className={`lang-pill shrink-0 ${className}`.trim()}
     >
-      <span aria-hidden="true" className="lang-pill-globe-wrap hidden sm:inline-flex">
+      <span aria-hidden="true" className="lang-pill-globe-wrap hidden sm:inline-flex lg:hidden xl:inline-flex">
         <Globe
           key={spinTick}
           className={`w-4 h-4 shrink-0 ${spinTick > 0 ? 'lang-pill-globe-spin' : ''}`}
