@@ -1060,6 +1060,36 @@ textarea:focus-visible {
   border: 1px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
 }
 
+.hero-bg-glow {
+  opacity: 0.2;
+}
+
+.dark .hero-bg-glow {
+  opacity: 0.52;
+}
+
+.hero-shape-layer {
+  transform: translate3d(var(--hero-px, 0px), var(--hero-py, 0px), 0);
+  transition: transform 300ms ease-out;
+  will-change: transform;
+}
+
+.hero-portrait-clip-mask {
+  -webkit-mask-image: url('/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png');
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: bottom center;
+  -webkit-mask-size: contain;
+  mask-image: url('/assets/aistudio/file_000000000c089211b201e7b0f01138d4_fc19beff.png');
+  mask-repeat: no-repeat;
+  mask-position: bottom center;
+  mask-size: contain;
+}
+
+.hero-shape-outline-mask {
+  opacity: 1;
+  clip-path: inset(51% 0 0 0);
+}
+
 /* Custom transparent WhatsApp logo inheriting currentColor */
 .whatsapp-icon {
   display: inline-block;
@@ -1204,7 +1234,8 @@ select {
   .animate-marquee,
   .hero-chip-float,
   .hero-chip-float-alt,
-  .hero-typing-cursor {
+  .hero-typing-cursor,
+  .hero-shape-layer {
     animation: none;
     transform: none;
   }

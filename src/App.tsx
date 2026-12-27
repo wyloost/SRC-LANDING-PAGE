@@ -350,7 +350,8 @@ export default function App() {
     }
 
     heroParallaxRafRef.current = window.requestAnimationFrame(() => {
-      target.style.transform = `translate3d(${(nx * 14).toFixed(2)}px, ${(ny * 10).toFixed(2)}px, 0)`;
+      target.style.setProperty('--hero-px', `${(nx * 12).toFixed(2)}px`);
+      target.style.setProperty('--hero-py', `${(ny * 8).toFixed(2)}px`);
     });
   };
 
@@ -360,7 +361,8 @@ export default function App() {
     if (heroParallaxRafRef.current !== null) {
       window.cancelAnimationFrame(heroParallaxRafRef.current);
     }
-    target.style.transform = 'translate3d(0, 0, 0)';
+    target.style.setProperty('--hero-px', '0px');
+    target.style.setProperty('--hero-py', '0px');
   };
 
   // Track active section in navbar via IntersectionObserver
@@ -632,9 +634,17 @@ export default function App() {
               e.preventDefault();
               scrollToSection('hero');
             }}
-            className="interactive-hover interactive-press inline-flex items-center gap-1.5 sm:gap-2 type-wordmark shrink-0 h-11"
+            className="interactive-hover interactive-press inline-flex items-center gap-2 sm:gap-2.5 type-wordmark shrink-0 h-11"
             style={{ color: 'var(--text-primary)' }}
           >
+            <img
+              src="/assets/aistudio/asette_logo_and_shape_for_background_267ff5e5.png"
+              alt=""
+              aria-hidden="true"
+              width={24}
+              height={27}
+              className="h-6 w-auto shrink-0 object-contain select-none"
+            />
             <span>{profile.wordmark.replace('.', '')}</span>
             <span
               className="w-2.5 h-2.5 rounded-full"
@@ -791,16 +801,24 @@ export default function App() {
           id="hero"
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="relative flex items-center py-8 sm:py-10 lg:py-8 lg:min-h-[calc(100svh-80px)] overflow-x-clip theme-surface"
+          className="relative flex items-stretch lg:items-end pt-8 sm:pt-10 lg:pt-8 pb-0 lg:min-h-[calc(100svh-80px)] overflow-hidden theme-surface"
           style={{
             backgroundColor: 'var(--bg-page)',
             color: 'var(--text-primary)',
           }}
         >
-          <div className="site-container">
-            <div className="grid grid-cols-1 lg:grid-cols-[55fr_45fr] gap-y-6 lg:gap-y-0 gap-x-10 xl:gap-x-14 items-center">
+          {/* Subtle Green Gradient Glow on Right Side */}
+          <img
+            src="/assets/aistudio/assete_gradient_background_6ebe92e6.png"
+            alt=""
+            aria-hidden="true"
+            className="hero-bg-glow pointer-events-none select-none absolute right-0 top-0 translate-x-[42%] -translate-y-[42%] w-[900px] sm:w-[1150px] lg:w-[1400px] xl:w-[1550px] max-w-none aspect-square object-contain z-0"
+          />
+
+          <div className="site-container relative z-10 w-full">
+            <div className="grid grid-cols-1 lg:grid-cols-[53fr_47fr] gap-y-6 lg:gap-y-0 gap-x-10 xl:gap-x-12">
               {/* Group 1 (Mobile: 1st | Desktop: Left top): Role Label, 3-Line Headline & Typing Line */}
-              <div className="order-1 lg:col-start-1 lg:row-start-1 lg:self-end flex flex-col justify-end min-w-0">
+              <div className="order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-8 flex flex-col justify-end min-w-0">
                 <div
                   className="hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
                   style={{
@@ -845,32 +863,24 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Group 2 (Mobile: 2nd | Desktop: Right full-height): Tall Arch Portrait with Breakout Head */}
-              <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-center flex justify-center lg:justify-end">
+              {/* Group 2 (Mobile: 2nd | Desktop: Right full-height): Portrait with Layered Geometric Shapes Flush to Ticker */}
+              <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-center lg:pr-16 xl:pr-24 pt-4 sm:pt-6 lg:pt-10">
                 <div
                   ref={heroParallaxRef}
-                  className="relative w-full max-w-[264px] sm:max-w-[320px] lg:max-w-[360px] xl:max-w-[380px] pt-2 sm:pt-3 lg:pt-2 lg:-mt-6 xl:-mt-8 transition-transform duration-300 ease-out will-change-transform"
+                  className="relative w-full max-w-[248px] sm:max-w-[320px] lg:max-w-[400px] xl:max-w-[450px] -translate-x-[6%] sm:-translate-x-[5%] lg:-translate-x-4 xl:-translate-x-6"
                 >
-                  {/* Soft Radial Glow behind the Arch */}
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-x-0 top-6 bottom-2 rounded-t-full rounded-b-[32px] blur-3xl opacity-90 -z-20 pointer-events-none"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 50% 65%, color-mix(in srgb, var(--color-accent) 65%, transparent) 0%, transparent 72%)',
-                    }}
-                  />
-
-                  {/* Arch Frame Stack */}
+                  {/* Portrait Composition Stack (bottom edge flush with ticker) */}
                   <div className="relative aspect-[3/4] w-full">
-                    {/* Filled Arch Backdrop */}
-                    <div
+                    {/* Solid Mint Geometric Shape Behind Portrait */}
+                    <img
+                      src="/assets/aistudio/asette_logo_and_shape_for_background_267ff5e5.png"
+                      alt=""
                       aria-hidden="true"
-                      className="hero-arch-backdrop absolute inset-x-0 bottom-0 top-[14%] rounded-t-full rounded-b-[28px] shadow-xl pointer-events-none"
+                      className="hero-shape-layer pointer-events-none select-none absolute left-[14%] top-[-4.5%] w-[117%] max-w-none aspect-[1327/1485] object-contain z-0"
                     />
 
-                    {/* Cutout Portrait (head breaks out above arch top; shoulders clip cleanly to rounded bottom) */}
-                    <div className="relative w-full h-full rounded-b-[28px] overflow-hidden z-10 pointer-events-none">
+                    {/* Cutout Portrait (bottom flush to top edge of scrolling ticker) */}
+                    <div className="relative w-full h-full z-10 pointer-events-none flex items-end justify-center">
                       {!heroCutoutFailed ? (
                         <img
                           src={PORTFOLIO_IMAGES.portraitCutout}
@@ -879,14 +889,14 @@ export default function App() {
                           decoding="async"
                           fetchPriority="high"
                           onError={() => setHeroCutoutFailed(true)}
-                          className="w-full h-full object-cover object-top select-none"
+                          className="block w-full h-full object-contain object-bottom select-none"
                         />
                       ) : (
                         <ResponsivePicture
                           asset={PORTFOLIO_IMAGES.portraitAsset}
                           customSrc={heroImgSrc}
                           alt={t('hero.portraitAlt', { name: profile.name })}
-                          sizes="(max-width: 640px) 264px, (max-width: 1024px) 320px, 380px"
+                          sizes="(max-width: 640px) 248px, (max-width: 1024px) 320px, 450px"
                           eager={true}
                           onError={handleHeroImgError}
                           className="w-full h-full block"
@@ -898,9 +908,22 @@ export default function App() {
                       )}
                     </div>
 
+                    {/* Layered Outline Geometric Shape Wrapping Over Suit (hard-clipped to suit, zero softened edges) */}
+                    <div
+                      aria-hidden="true"
+                      className="hero-portrait-clip-mask pointer-events-none select-none absolute inset-0 z-20"
+                    >
+                      <img
+                        src="/assets/aistudio/hero-shape-outline.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="hero-shape-layer hero-shape-outline-mask pointer-events-none select-none absolute left-[14%] top-[-4.5%] w-[117%] max-w-none aspect-[1327/1485] object-contain"
+                      />
+                    </div>
+
                     {/* Floating Chip 1: Graphic Designer (mid-left edge, clear of face) */}
                     <div
-                      className="hero-chip-float absolute left-0 -translate-x-2 sm:-translate-x-5 top-[58%] z-20 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-float absolute -left-2 sm:-left-5 top-[60%] z-30 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -910,9 +933,9 @@ export default function App() {
                       <span>{t('hero.chipBrandIdentity')}</span>
                     </div>
 
-                    {/* Floating Chip 2: Available for Projects (bottom-right edge, clear of face) */}
+                    {/* Floating Chip 2: Available for Projects (lower-right edge, clear of face) */}
                     <div
-                      className="hero-chip-float-alt absolute right-0 translate-x-2 sm:translate-x-5 bottom-[9%] z-20 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-float-alt absolute -right-4 sm:-right-7 lg:-right-10 bottom-[21%] z-30 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -934,7 +957,7 @@ export default function App() {
               </div>
 
               {/* Group 3 (Mobile: 3rd | Desktop: Left bottom): Description, CTAs & Social Links */}
-              <div className="order-3 lg:col-start-1 lg:row-start-2 lg:self-start flex flex-col min-w-0">
+              <div className="order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-10 sm:pb-12 lg:pb-14 xl:pb-20 flex flex-col min-w-0">
                 <p
                   className="type-subtitle hero-fade-up mt-0 lg:mt-4"
                   style={{
