@@ -804,7 +804,7 @@ export default function App() {
           id="hero"
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="relative flex items-stretch lg:items-end pt-8 sm:pt-10 lg:pt-8 pb-0 lg:min-h-[calc(100svh-80px)] overflow-hidden theme-surface"
+          className="relative flex items-stretch lg:items-end pt-5 sm:pt-6 lg:pt-6 pb-0 overflow-hidden theme-surface"
           style={{
             backgroundColor: 'var(--bg-page)',
             color: 'var(--text-primary)',
@@ -820,9 +820,9 @@ export default function App() {
           />
 
           <div className="site-container relative z-10 w-full">
-            <div className="grid grid-cols-1 lg:grid-cols-[53fr_47fr] gap-y-6 lg:gap-y-0 gap-x-10 xl:gap-x-12">
+            <div className="grid grid-cols-1 lg:grid-cols-[53fr_47fr] gap-y-5 lg:gap-y-0 gap-x-10 xl:gap-x-12">
               {/* Group 1 (Mobile: 1st | Desktop: Left top): Role Label, 3-Line Headline & Typing Line */}
-              <div className="order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-8 flex flex-col justify-end min-w-0">
+              <div className="order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-2 flex flex-col justify-end min-w-0">
                 <div
                   className="hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
                   style={{
@@ -868,7 +868,7 @@ export default function App() {
               </div>
 
               {/* Group 2 (Mobile: 2nd | Desktop: Right full-height): Portrait with Layered Geometric Shapes Flush to Ticker */}
-              <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-center lg:pr-16 xl:pr-24 pt-4 sm:pt-6 lg:pt-10">
+              <div className="order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-center lg:pr-16 xl:pr-24 pt-2 sm:pt-3 lg:pt-4">
                 <div
                   ref={heroParallaxRef}
                   className="relative w-full max-w-[248px] sm:max-w-[320px] lg:max-w-[400px] xl:max-w-[450px] -translate-x-[6%] sm:-translate-x-[5%] lg:-translate-x-4 xl:-translate-x-6"
@@ -964,7 +964,7 @@ export default function App() {
               </div>
 
               {/* Group 3 (Mobile: 3rd | Desktop: Left bottom): Description, CTAs & Social Links */}
-              <div className="order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-10 sm:pb-12 lg:pb-14 xl:pb-20 flex flex-col min-w-0">
+              <div className="order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-6 sm:pb-8 lg:pb-10 xl:pb-12 flex flex-col min-w-0">
                 <p
                   className="type-subtitle hero-fade-up mt-0 lg:mt-4"
                   style={{
