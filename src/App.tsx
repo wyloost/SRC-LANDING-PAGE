@@ -898,20 +898,15 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Floating Chip 1: Brand Identity (mid-left edge, clear of face) */}
+                    {/* Floating Chip 1: Graphic Designer (mid-left edge, clear of face) */}
                     <div
-                      className="hero-chip-float absolute left-0 -translate-x-2 sm:-translate-x-5 top-[58%] z-20 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-float absolute left-0 -translate-x-2 sm:-translate-x-5 top-[58%] z-20 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
                         color: 'var(--text-primary)',
                       }}
                     >
-                      <Sparkles
-                        aria-hidden="true"
-                        className="w-3.5 h-3.5 shrink-0"
-                        style={{ color: 'var(--accent-text)' }}
-                      />
                       <span>{t('hero.chipBrandIdentity')}</span>
                     </div>
 
