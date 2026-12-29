@@ -102,7 +102,6 @@
     "imageAlt": "{{title}} — {{category}} visual preview",
     "modalOverview": "Project Overview & Concept",
     "modalDeliverables": "Scope & Deliverables",
-    "modalPalette": "Palette System",
     "modalCloseAria": "Close project dialog",
     "modalCta": "Request Similar Project"
   },

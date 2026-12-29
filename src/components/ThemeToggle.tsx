@@ -18,7 +18,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
     return (
       <span
         aria-hidden="true"
-        className={`inline-flex items-center justify-center w-11 h-11 rounded-xl shrink-0 ${className}`}
+        className={`inline-flex items-center justify-center w-11 h-11 rounded-full shrink-0 ${className}`}
         style={{
           backgroundColor: 'var(--bg-surface)',
           border: '1px solid var(--border-subtle)',
@@ -39,7 +39,7 @@ export function ThemeToggle({ className = '' }: { className?: string }) {
       onPointerMove={handlePointerMove}
       aria-label={label}
       title={label}
-      className={`glow-control relative inline-flex items-center justify-center w-11 h-11 rounded-xl shrink-0 cursor-pointer ${className}`}
+      className={`glow-control relative inline-flex items-center justify-center w-11 h-11 rounded-full shrink-0 cursor-pointer ${className}`}
       style={{
         backgroundColor: 'var(--bg-surface)',
         color: 'var(--text-primary)',

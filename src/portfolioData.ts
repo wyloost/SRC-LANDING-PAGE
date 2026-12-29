@@ -269,7 +269,6 @@ export interface Project {
   deliverables: string[];
   image: string;
   imageAsset: ResponsiveImageAsset;
-  palette: string[];
 }
 
 export const PROJECTS: Project[] = [
@@ -286,7 +285,6 @@ export const PROJECTS: Project[] = [
     deliverables: ['Full Brand Identity', 'Print Stationery Suite', 'Typography System', 'Brand Guidelines'],
     image: PORTFOLIO_IMAGES.projectBranding1,
     imageAsset: buildProjectAsset(PORTFOLIO_IMAGES.projectBranding1),
-    palette: ['#23363a', '#62e4a4', '#9eecc6', '#f2f2f2'],
   },
   {
     id: 'aromatica-alchemy',
@@ -301,7 +299,6 @@ export const PROJECTS: Project[] = [
     deliverables: ['Packaging Suite', 'Bottle Label Architecture', 'Print Production Dielines', '3D Visual Renders'],
     image: PORTFOLIO_IMAGES.projectPackaging,
     imageAsset: buildProjectAsset(PORTFOLIO_IMAGES.projectPackaging),
-    palette: ['#1b2a2d', '#23363a', '#62e4a4', '#f2f2f2'],
   },
   {
     id: 'synergy-visual-system',
@@ -316,7 +313,6 @@ export const PROJECTS: Project[] = [
     deliverables: ['Logo & Sub-brand Marks', 'Poster Series (6x)', 'Wayfinding Design', 'Digital Screen Assets'],
     image: PORTFOLIO_IMAGES.projectVisualSystems,
     imageAsset: buildProjectAsset(PORTFOLIO_IMAGES.projectVisualSystems),
-    palette: ['#23363a', '#62e4a4', '#46646a', '#f2f2f2'],
   },
   {
     id: 'solaris-lumina',
@@ -331,7 +327,6 @@ export const PROJECTS: Project[] = [
     deliverables: ['Limited Edition Prints', '4K Digital Wallpapers', 'Animated Loop Visuals', 'Vector Composition Suite'],
     image: PORTFOLIO_IMAGES.projectDigitalArt,
     imageAsset: buildProjectAsset(PORTFOLIO_IMAGES.projectDigitalArt),
-    palette: ['#19272a', '#23363a', '#62e4a4', '#f2f2f2'],
   },
   {
     id: 'monolith-creative',
@@ -346,7 +341,6 @@ export const PROJECTS: Project[] = [
     deliverables: ['Brand Direction', 'Logomark System', 'Editorial Lookbook', 'Web Identity'],
     image: PORTFOLIO_IMAGES.projectStudioBranding,
     imageAsset: buildProjectAsset(PORTFOLIO_IMAGES.projectStudioBranding),
-    palette: ['#23363a', '#536e73', '#62e4a4', '#f2f2f2'],
   },
   {
     id: 'nexus-telemetry',
@@ -361,7 +355,6 @@ export const PROJECTS: Project[] = [
     deliverables: ['Core Logomark', '120+ Custom UI Icons', 'Dark Interface Theme', 'Component Guidelines'],
     image: PORTFOLIO_IMAGES.projectDataPlatform,
     imageAsset: buildProjectAsset(PORTFOLIO_IMAGES.projectDataPlatform),
-    palette: ['#182629', '#23363a', '#62e4a4', '#f2f2f2'],
   },
 ];
 

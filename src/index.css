@@ -103,6 +103,7 @@
   --ls-button: -0.01em;
 
   /* Text Measure & Section Rhythm Tokens */
+  --nav-height: 80px;
   --measure-prose: 65ch;
   --space-title-gap: 1rem;                  /* 16px below titles */
   --section-space: clamp(4rem, 8vw, 7rem);  /* clamp(64px, 8vw, 112px) between sections */
@@ -1061,7 +1062,7 @@ textarea:focus-visible {
 }
 
 .dark .hero-bg-glow {
-  opacity: 0.52;
+  opacity: 0.68;
 }
 
 .hero-shape-layer {
@@ -1087,130 +1088,9 @@ textarea:focus-visible {
 }
 
 /* ==========================================================================
-   6B. SCOPED HERO LAYOUT OVERRIDES — TABLET & MOBILE ONLY
+   6B. SCOPED HERO LAYOUT OVERRIDES — MOBILE & TABLET ONLY
    Base and desktop (pointer: fine) styles remain completely untouched.
    ========================================================================== */
-
-/* A) TABLET (touch devices >= 768px) */
-@media (pointer: coarse) and (min-width: 768px) {
-  #hero {
-    min-height: calc(100svh - 80px);
-    height: auto;
-    margin-top: 0;
-    padding-top: 32px;
-    padding-bottom: 32px;
-    display: flex;
-    align-items: center;
-    overflow: hidden;
-  }
-
-  #hero .hero-grid {
-    grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
-    column-gap: max(32px, 2.5rem);
-    row-gap: 0;
-    align-content: center;
-    min-height: calc(100svh - 80px - 64px);
-  }
-
-  #hero .hero-group-top {
-    grid-column: 1;
-    grid-row: 1;
-    order: 1;
-    align-self: end;
-    padding-top: 0;
-    min-width: 0;
-  }
-
-  #hero .hero-group-bottom {
-    grid-column: 1;
-    grid-row: 2;
-    order: 2;
-    align-self: start;
-    padding-bottom: 0;
-    min-width: 0;
-  }
-
-  #hero .hero-group-portrait {
-    grid-column: 2;
-    grid-row: 1 / -1;
-    order: 3;
-    align-self: end;
-    justify-self: center;
-    width: 100%;
-    padding: 0;
-    margin-bottom: -32px;
-    min-width: 0;
-  }
-
-  #hero .hero-portrait-frame {
-    width: min(100%, calc((100svh - 80px - 32px) * 0.75));
-    max-width: 100%;
-    max-height: calc(100svh - 80px - 32px);
-    transform: none;
-    margin-inline: auto;
-  }
-
-  #hero .hero-portrait-stage {
-    width: 100%;
-    aspect-ratio: 3 / 4;
-    max-height: calc(100svh - 80px - 32px);
-  }
-
-  #hero .hero-chip-left {
-    left: 8px;
-    right: auto;
-    max-width: calc(100% - 16px);
-  }
-
-  #hero .hero-chip-right {
-    right: 8px;
-    left: auto;
-    max-width: calc(100% - 16px);
-  }
-}
-
-/* A2) TABLET PORTRAIT (touch devices >= 768px in portrait) */
-@media (pointer: coarse) and (min-width: 768px) and (orientation: portrait) {
-  #hero {
-    align-items: stretch;
-  }
-
-  #hero .hero-grid {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    row-gap: 24px;
-    align-content: start;
-  }
-
-  #hero .hero-group-top {
-    grid-column: 1;
-    grid-row: 1;
-    order: 1;
-    align-self: auto;
-  }
-
-  #hero .hero-group-bottom {
-    grid-column: 1;
-    grid-row: 2;
-    order: 2;
-    align-self: auto;
-  }
-
-  #hero .hero-group-portrait {
-    grid-column: 1;
-    grid-row: 3;
-    order: 3;
-    align-self: end;
-    justify-self: center;
-    margin-bottom: -32px;
-    padding: 0;
-  }
-
-  #hero .hero-portrait-frame {
-    width: min(100%, 480px, calc((100svh - 80px - 32px) * 0.75));
-    max-height: calc(100svh - 80px - 32px);
-  }
-}
 
 /* B) MOBILE (<= 767px) */
 @media (max-width: 767px) {
@@ -1245,30 +1125,38 @@ textarea:focus-visible {
 
   #hero .hero-group-portrait {
     order: 3;
-    padding-top: 4px;
-    padding-bottom: 4px;
+    padding-top: 20px;
+    padding-bottom: 8px;
     justify-self: center;
     width: 100%;
     min-width: 0;
   }
 
   #hero .hero-portrait-frame {
-    width: min(100%, 360px);
+    width: clamp(240px, 76vw, 320px);
     max-width: 100%;
     transform: none;
     margin-inline: auto;
   }
 
+  #hero .hero-shape-layer {
+    left: 4%;
+    top: -3%;
+    width: 104%;
+  }
+
   #hero .hero-chip-left {
-    left: 8px;
+    left: 0;
     right: auto;
-    max-width: calc(100% - 16px);
+    top: 50%;
+    max-width: calc(100% - 12px);
   }
 
   #hero .hero-chip-right {
-    right: 8px;
+    right: 0;
     left: auto;
-    max-width: calc(100% - 16px);
+    bottom: 14%;
+    max-width: calc(100% - 12px);
   }
 
   #hero .hero-typing-wrap {
@@ -1278,8 +1166,288 @@ textarea:focus-visible {
 
   #hero .hero-group-bottom {
     order: 5;
-    padding-bottom: 24px;
+    padding-bottom: 28px;
     min-width: 0;
+  }
+}
+
+/* A) ALL TABLETS (touch devices >= 600px, no max-width limit) */
+@media (pointer: coarse) and (min-width: 600px) {
+  header .site-container,
+  #hero .site-container {
+    padding-inline: clamp(24px, 4vw, 64px);
+  }
+
+  #hero {
+    height: auto;
+    min-height: calc(100svh - var(--nav-height));
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+  }
+
+  #hero .site-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    align-items: stretch;
+  }
+
+  #hero .hero-grid {
+    width: 100%;
+    flex: 1;
+    display: grid;
+    row-gap: 0;
+    column-gap: 32px;
+  }
+
+  #hero .hero-text-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    transform: none;
+  }
+
+  #hero .hero-group-top,
+  #hero .hero-group-bottom {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    align-self: stretch;
+    margin: 0;
+    padding: 0;
+    transform: none;
+    min-width: 0;
+  }
+
+  #hero .hero-badge,
+  #hero .hero-typing-wrap {
+    order: initial;
+    margin: 0;
+  }
+
+  #hero .hero-headline {
+    order: initial;
+    font-size: clamp(2rem, 4.5vw, 3.5rem);
+    margin: 14px 0;
+  }
+
+  #hero .hero-headline > span {
+    display: block;
+  }
+
+  #hero .hero-group-bottom > p {
+    margin: 14px 0 0;
+    max-width: 65ch;
+  }
+
+  #hero .hero-group-bottom > div {
+    margin: 22px 0 0;
+  }
+
+  #hero .hero-group-bottom > nav {
+    margin: 16px 0 0;
+  }
+
+  #hero .hero-group-portrait {
+    order: initial;
+    margin: 0;
+    padding: 0;
+    transform: none;
+    min-width: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  #hero .hero-portrait-frame {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    transform: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  #hero .hero-portrait-stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 3 / 4;
+  }
+
+  #hero .hero-portrait-stage img {
+    object-fit: contain;
+    object-position: bottom center;
+  }
+
+  #hero .hero-shape-layer {
+    left: 14%;
+    top: -3.5%;
+    width: 112%;
+    transform: none;
+  }
+
+  #hero .hero-chip-left {
+    left: -16px;
+    right: auto;
+    top: 57%;
+    padding: clamp(6px, 0.9vw, 8px) clamp(10px, 1.4vw, 14px);
+    max-width: calc(100% - 8px);
+  }
+
+  #hero .hero-chip-right {
+    right: -12px;
+    left: auto;
+    bottom: 26%;
+    padding: clamp(6px, 0.9vw, 8px) clamp(10px, 1.4vw, 14px);
+    max-width: calc(100% - 8px);
+  }
+}
+
+/* A1) TABLET LANDSCAPE (touch devices >= 600px in landscape) */
+@media (pointer: coarse) and (min-width: 600px) and (orientation: landscape) {
+  #hero .hero-grid {
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+    grid-template-rows: auto;
+    column-gap: 32px;
+    row-gap: 0;
+    align-items: center;
+  }
+
+  #hero .hero-text-col {
+    grid-column: 1;
+    grid-row: 1;
+    padding-top: 32px;
+    padding-bottom: 32px;
+    text-align: left;
+  }
+
+  #hero .hero-headline {
+    font-size: clamp(1.9rem, 3.85vw, 3.25rem);
+  }
+
+  #hero .hero-group-portrait {
+    grid-column: 2;
+    grid-row: 1;
+    height: calc(100svh - var(--nav-height));
+    padding-top: 32px;
+    padding-right: clamp(20px, 3.5vw, 48px);
+    padding-bottom: 0;
+    align-self: end;
+    align-items: flex-end;
+    justify-content: flex-end;
+  }
+
+  #hero .hero-portrait-frame {
+    height: 100%;
+    align-items: flex-end;
+    justify-content: flex-end;
+  }
+
+  #hero .hero-portrait-stage {
+    width: min(100%, 460px, calc((100svh - var(--nav-height) - 32px) * 0.75));
+    max-height: calc(100svh - var(--nav-height) - 32px);
+  }
+}
+
+/* A1-short) TABLET LANDSCAPE ON SHORT SCREENS (<= 800px height) */
+@media (pointer: coarse) and (min-width: 600px) and (orientation: landscape) and (max-height: 800px) {
+  #hero .hero-text-col {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+
+  #hero .hero-badge {
+    padding: 5px 12px;
+    font-size: 0.7rem;
+  }
+
+  #hero .hero-headline {
+    font-size: clamp(1.75rem, 3.45vw, 2.75rem);
+    margin: 10px 0;
+  }
+
+  #hero .hero-typing-wrap > div {
+    min-height: 24px;
+    font-size: 0.9375rem;
+  }
+
+  #hero .hero-group-bottom > p {
+    margin-top: 10px;
+    font-size: 0.9375rem;
+    line-height: 1.48;
+  }
+
+  #hero .hero-group-bottom > div {
+    margin-top: 14px;
+    gap: 10px;
+  }
+
+  #hero .hero-group-bottom > div button,
+  #hero .hero-group-bottom > div a {
+    min-height: 44px;
+    padding-inline: 20px;
+  }
+
+  #hero .hero-group-bottom > nav {
+    margin-top: 10px;
+  }
+
+  #hero .hero-group-bottom > nav a {
+    min-height: 36px;
+  }
+}
+
+/* A2) TABLET PORTRAIT (touch devices >= 600px in portrait) */
+@media (pointer: coarse) and (min-width: 600px) and (orientation: portrait) {
+  #hero {
+    padding-top: 32px;
+    padding-bottom: 0;
+    align-items: stretch;
+  }
+
+  #hero .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    row-gap: 28px;
+    align-items: start;
+  }
+
+  #hero .hero-text-col {
+    grid-column: 1;
+    grid-row: 1;
+    max-width: 65ch;
+    text-align: left;
+  }
+
+  #hero .hero-group-portrait {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: end;
+    justify-self: center;
+    width: min(70vw, 520px);
+    max-width: 100%;
+    height: auto;
+  }
+
+  #hero .hero-shape-layer {
+    left: 10%;
+    top: -3.5%;
+    width: 104%;
+  }
+
+  #hero .hero-chip-left {
+    left: 0;
+  }
+
+  #hero .hero-chip-right {
+    right: 0;
   }
 }
 

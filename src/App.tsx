@@ -702,7 +702,7 @@ export default function App() {
               href={profile.whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center justify-center gap-2 px-3.5 xl:px-5 h-11 rounded-xl type-button whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex items-center justify-center gap-2 px-4 xl:px-5 h-11 rounded-full type-button whitespace-nowrap shrink-0"
               style={{
                 backgroundColor: 'var(--accent-bg)',
                 color: 'var(--accent-on-bg)',
@@ -804,7 +804,7 @@ export default function App() {
           id="hero"
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="relative flex items-stretch lg:items-end pt-5 sm:pt-6 lg:pt-6 pb-0 overflow-hidden theme-surface"
+          className="relative flex items-stretch lg:items-end pt-6 sm:pt-8 lg:pt-10 pb-0 lg:min-h-[clamp(590px,calc(100svh-128px),720px)] overflow-hidden theme-surface"
           style={{
             backgroundColor: 'var(--bg-page)',
             color: 'var(--text-primary)',
@@ -816,62 +816,139 @@ export default function App() {
             alt=""
             aria-hidden="true"
             decoding="async"
-            className="hero-bg-glow pointer-events-none select-none absolute right-0 top-0 translate-x-[42%] -translate-y-[42%] w-[900px] sm:w-[1150px] lg:w-[1400px] xl:w-[1550px] max-w-none aspect-square object-contain z-0"
+            className="hero-bg-glow pointer-events-none select-none absolute right-0 top-0 translate-x-[34%] -translate-y-[38%] w-[900px] sm:w-[1150px] lg:w-[1400px] xl:w-[1550px] max-w-none aspect-square object-contain z-0"
           />
 
           <div className="site-container relative z-10 w-full">
             <div className="hero-grid grid grid-cols-1 lg:grid-cols-[53fr_47fr] gap-y-5 lg:gap-y-0 gap-x-10 xl:gap-x-12">
-              {/* Group 1 (Mobile: 1st | Desktop: Left top): Role Label, 3-Line Headline & Typing Line */}
-              <div className="hero-group-top order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-2 flex flex-col justify-end min-w-0">
-                <div
-                  className="hero-badge hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    border: '1px solid var(--accent-border)',
-                    color: 'var(--accent-text)',
-                    animationDelay: '0ms',
-                  }}
-                >
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: 'var(--accent-text)' }}
-                  />
-                  <span>{profile.eyebrow}</span>
+              <div className="hero-text-col contents">
+                {/* Group 1 (Mobile: 1st | Desktop: Left top): Role Label, 3-Line Headline & Typing Line */}
+                <div className="hero-group-top order-1 lg:col-start-1 lg:row-start-1 lg:self-end lg:pt-8 flex flex-col justify-end min-w-0">
+                  <div
+                    className="hero-badge hero-fade-up inline-flex items-center gap-2.5 px-4 py-2 rounded-full type-label uppercase tracking-[0.08em] sm:tracking-[0.12em] leading-snug max-w-full w-fit theme-surface"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      border: '1px solid var(--accent-border)',
+                      color: 'var(--accent-text)',
+                      animationDelay: '0ms',
+                    }}
+                  >
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: 'var(--accent-text)' }}
+                    />
+                    <span>{profile.eyebrow}</span>
+                  </div>
+
+                  <h1
+                    className="hero-headline hero-fade-up mt-4 mb-4"
+                    style={{
+                      color: 'var(--text-primary)',
+                      animationDelay: '90ms',
+                    }}
+                  >
+                    <span className="block sm:inline lg:block xl:whitespace-nowrap">
+                      {t('hero.headlineLine1')}
+                    </span>{' '}
+                    <span className="block sm:inline lg:block xl:whitespace-nowrap text-gradient-accent">
+                      {t('hero.headlineLine2')}
+                    </span>{' '}
+                    <span className="block sm:inline lg:block xl:whitespace-nowrap">
+                      {t('hero.headlineLine3')}
+                    </span>
+                  </h1>
+
+                  <div className="hero-typing-wrap hero-fade-up" style={{ animationDelay: '180ms' }}>
+                    <HeroTypingLine
+                      prefix={t('hero.typingLabel')}
+                      roles={
+                        t('hero.typingRoles', { returnObjects: true }) as string[]
+                      }
+                    />
+                  </div>
                 </div>
 
-                <h1
-                  className="hero-headline hero-fade-up mt-4 mb-4"
-                  style={{
-                    color: 'var(--text-primary)',
-                    animationDelay: '90ms',
-                  }}
-                >
-                  <span className="block sm:inline xl:block xl:whitespace-nowrap">
-                    {t('hero.headlineLine1')}
-                  </span>{' '}
-                  <span className="block sm:inline xl:block xl:whitespace-nowrap text-gradient-accent">
-                    {t('hero.headlineLine2')}
-                  </span>{' '}
-                  <span className="block sm:inline xl:block xl:whitespace-nowrap">
-                    {t('hero.headlineLine3')}
-                  </span>
-                </h1>
+                {/* Group 3 (Mobile: 3rd | Desktop: Left bottom): Description, CTAs & Social Links */}
+                <div className="hero-group-bottom order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-8 sm:pb-10 lg:pb-14 xl:pb-16 flex flex-col min-w-0">
+                  <p
+                    className="type-subtitle hero-fade-up mt-0 lg:mt-4"
+                    style={{
+                      color: 'var(--text-secondary)',
+                      animationDelay: '260ms',
+                    }}
+                  >
+                    {t('hero.subtitle')}
+                  </p>
 
-                <div className="hero-typing-wrap hero-fade-up" style={{ animationDelay: '180ms' }}>
-                  <HeroTypingLine
-                    prefix={t('hero.typingLabel')}
-                    roles={
-                      t('hero.typingRoles', { returnObjects: true }) as string[]
-                    }
-                  />
+                  {/* Primary & Secondary CTAs (min 44x44px touch targets) */}
+                  <div
+                    className="hero-fade-up mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5"
+                    style={{ animationDelay: '340ms' }}
+                  >
+                    <GlowButton
+                      type="button"
+                      onClick={() => scrollToSection('projects')}
+                      className="inline-flex items-center justify-center gap-2.5 px-7 min-h-[50px] rounded-full type-button whitespace-nowrap"
+                      style={{
+                        backgroundColor: 'var(--accent-bg)',
+                        color: 'var(--accent-on-bg)',
+                        border: '1px solid var(--accent-border)',
+                      }}
+                    >
+                      <span>{t('hero.ctaPrimary')}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </GlowButton>
+                    <GlowButton
+                      type="button"
+                      onClick={() => scrollToSection('contact')}
+                      className="inline-flex items-center justify-center px-7 min-h-[50px] rounded-full type-button whitespace-nowrap"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-strong)',
+                      }}
+                    >
+                      {t('hero.ctaSecondary')}
+                    </GlowButton>
+                  </div>
+
+                  {/* Compact Social Links */}
+                  <nav
+                    aria-label={t('hero.socialAriaLabel')}
+                    className="hero-fade-up mt-6 flex flex-wrap items-center gap-x-5 gap-y-1"
+                    style={{ animationDelay: '420ms' }}
+                  >
+                    {[
+                      { label: 'Behance', href: profile.socials.behance },
+                      { label: 'Instagram', href: profile.socials.instagram },
+                      { label: 'Fiverr', href: profile.socials.fiverr },
+                      { label: 'LinkedIn', href: profile.socials.linkedin },
+                    ].map((social) => (
+                      <a
+                        key={social.label}
+                        href={social.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="interactive-hover inline-flex items-center gap-1 min-h-[44px] type-caption font-semibold hover:opacity-100"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        <span>{social.label}</span>
+                        <ArrowUpRight
+                          aria-hidden="true"
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: 'var(--accent-text)' }}
+                        />
+                      </a>
+                    ))}
+                  </nav>
                 </div>
               </div>
 
               {/* Group 2 (Mobile: 2nd | Desktop: Right full-height): Portrait with Layered Geometric Shapes Flush to Ticker */}
-              <div className="hero-group-portrait order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-center lg:pr-16 xl:pr-24 pt-2 sm:pt-3 lg:pt-4">
+              <div className="hero-group-portrait order-2 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-end flex justify-center lg:justify-end lg:pr-8 xl:pr-12 pt-4 sm:pt-6 lg:pt-8">
                 <div
                   ref={heroParallaxRef}
-                  className="hero-portrait-frame relative w-full max-w-[248px] sm:max-w-[320px] lg:max-w-[400px] xl:max-w-[450px] -translate-x-[6%] sm:-translate-x-[5%] lg:-translate-x-4 xl:-translate-x-6"
+                  className="hero-portrait-frame relative w-full max-w-[260px] sm:max-w-[330px] lg:max-w-[410px] xl:max-w-[450px] -translate-x-[6%] sm:-translate-x-[5%] lg:-translate-x-4 xl:-translate-x-6"
                 >
                   {/* Portrait Composition Stack (bottom edge flush with ticker) */}
                   <div className="hero-portrait-stage relative aspect-[3/4] w-full">
@@ -881,7 +958,7 @@ export default function App() {
                       alt=""
                       aria-hidden="true"
                       decoding="async"
-                      className="hero-shape-layer pointer-events-none select-none absolute left-[14%] top-[-4.5%] w-[117%] max-w-none aspect-[1327/1485] object-contain z-0"
+                      className="hero-shape-layer pointer-events-none select-none absolute left-[14%] top-[-3.5%] w-[112%] max-w-none aspect-[1327/1485] object-contain z-0"
                     />
 
                     {/* Cutout Portrait (bottom flush to top edge of scrolling ticker) */}
@@ -924,13 +1001,13 @@ export default function App() {
                         src="/assets/aistudio/hero-shape-outline.png"
                         alt=""
                         aria-hidden="true"
-                        className="hero-shape-layer hero-shape-outline-mask pointer-events-none select-none absolute left-[14%] top-[-4.5%] w-[117%] max-w-none aspect-[1327/1485] object-contain"
+                        className="hero-shape-layer hero-shape-outline-mask pointer-events-none select-none absolute left-[14%] top-[-3.5%] w-[112%] max-w-none aspect-[1327/1485] object-contain"
                       />
                     </div>
 
                     {/* Floating Chip 1: Graphic Designer (mid-left edge, clear of face) */}
                     <div
-                      className="hero-chip-left hero-chip-float absolute left-0 sm:-left-5 top-[60%] z-30 inline-flex items-center px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-left hero-chip-float absolute left-0 sm:-left-6 lg:-left-10 top-[57%] z-30 inline-flex items-center px-3.5 py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -942,7 +1019,7 @@ export default function App() {
 
                     {/* Floating Chip 2: Available for Projects (lower-right edge, clear of face) */}
                     <div
-                      className="hero-chip-right hero-chip-float-alt absolute right-0 sm:-right-7 lg:-right-10 bottom-[21%] z-30 inline-flex items-center gap-2 px-3 py-2 sm:px-3.5 sm:py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
+                      className="hero-chip-right hero-chip-float-alt absolute right-0 sm:-right-6 lg:-right-8 bottom-[26%] z-30 inline-flex items-center gap-2 px-3.5 py-2 rounded-full type-caption font-semibold whitespace-nowrap shadow-lg backdrop-blur-md theme-surface"
                       style={{
                         backgroundColor: 'color-mix(in srgb, var(--bg-surface) 92%, transparent)',
                         border: '1px solid var(--border-strong)',
@@ -961,81 +1038,6 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-              </div>
-
-              {/* Group 3 (Mobile: 3rd | Desktop: Left bottom): Description, CTAs & Social Links */}
-              <div className="hero-group-bottom order-3 lg:col-start-1 lg:row-start-2 lg:self-start pb-6 sm:pb-8 lg:pb-10 xl:pb-12 flex flex-col min-w-0">
-                <p
-                  className="type-subtitle hero-fade-up mt-0 lg:mt-4"
-                  style={{
-                    color: 'var(--text-secondary)',
-                    animationDelay: '260ms',
-                  }}
-                >
-                  {t('hero.subtitle')}
-                </p>
-
-                {/* Primary & Secondary CTAs (min 44x44px touch targets) */}
-                <div
-                  className="hero-fade-up mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5"
-                  style={{ animationDelay: '340ms' }}
-                >
-                  <GlowButton
-                    type="button"
-                    onClick={() => scrollToSection('projects')}
-                    className="inline-flex items-center justify-center gap-2.5 px-7 min-h-[50px] rounded-xl type-button whitespace-nowrap"
-                    style={{
-                      backgroundColor: 'var(--accent-bg)',
-                      color: 'var(--accent-on-bg)',
-                      border: '1px solid var(--accent-border)',
-                    }}
-                  >
-                    <span>{t('hero.ctaPrimary')}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </GlowButton>
-                  <GlowButton
-                    type="button"
-                    onClick={() => scrollToSection('contact')}
-                    className="inline-flex items-center justify-center px-7 min-h-[50px] rounded-xl type-button whitespace-nowrap"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--border-strong)',
-                    }}
-                  >
-                    {t('hero.ctaSecondary')}
-                  </GlowButton>
-                </div>
-
-                {/* Compact Social Links */}
-                <nav
-                  aria-label={t('hero.socialAriaLabel')}
-                  className="hero-fade-up mt-6 flex flex-wrap items-center gap-x-5 gap-y-1"
-                  style={{ animationDelay: '420ms' }}
-                >
-                  {[
-                    { label: 'Behance', href: profile.socials.behance },
-                    { label: 'Instagram', href: profile.socials.instagram },
-                    { label: 'Fiverr', href: profile.socials.fiverr },
-                    { label: 'LinkedIn', href: profile.socials.linkedin },
-                  ].map((social) => (
-                    <a
-                      key={social.label}
-                      href={social.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="interactive-hover inline-flex items-center gap-1 min-h-[44px] type-caption font-semibold hover:opacity-100"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      <span>{social.label}</span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="w-3.5 h-3.5 shrink-0"
-                        style={{ color: 'var(--accent-text)' }}
-                      />
-                    </a>
-                  ))}
-                </nav>
               </div>
             </div>
           </div>
@@ -2466,41 +2468,6 @@ export default function App() {
                         style={{ color: 'var(--accent-text)' }}
                       />
                       <span className="break-words">{deliv}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h4
-                  className="type-h4 mb-4"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  {t('work.modalPalette')}
-                </h4>
-                <div className="flex flex-wrap items-center gap-3">
-                  {selectedProject.palette.map((hex, pIdx) => (
-                    <div
-                      key={pIdx}
-                      className="flex items-center gap-2 px-3 py-1.5 rounded-xl theme-surface"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div
-                        className="w-5 h-5 rounded-md"
-                        style={{
-                          backgroundColor: hex,
-                          border: '1px solid var(--border-subtle)',
-                        }}
-                      />
-                      <span
-                        className="type-caption uppercase"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {hex}
-                      </span>
                     </div>
                   ))}
                 </div>
