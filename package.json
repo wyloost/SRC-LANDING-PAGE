@@ -23,7 +23,7 @@
     "eslint": "^10.17.0",
     "express": "^4.21.2",
     "firebase": "^13.5.1",
-    "firebase-admin": "^14.7.0",
+    "firebase-admin": "^13.10.0",
     "i18next": "^27.2.17",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
