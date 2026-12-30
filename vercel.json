@@ -22,7 +22,7 @@
       ]
     },
     {
-      "source": "/assets/(?!aistudio/)(.*)",
+      "source": "/assets/((?!aistudio/).*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
       ]
