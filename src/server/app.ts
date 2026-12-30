@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { adminAuth, firebaseConfig } from '../lib/firebase-admin';
+import { adminAuth, firebaseConfig } from '../lib/firebase-admin.js';
 
 dotenv.config();
 
