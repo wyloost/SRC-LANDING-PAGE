@@ -1133,16 +1133,10 @@ textarea:focus-visible {
   }
 
   #hero .hero-portrait-frame {
-    width: clamp(240px, 76vw, 320px);
+    width: clamp(230px, 70vw, 320px);
     max-width: 100%;
-    transform: none;
+    transform: translateX(-6%);
     margin-inline: auto;
-  }
-
-  #hero .hero-shape-layer {
-    left: 4%;
-    top: -3%;
-    width: 104%;
   }
 
   #hero .hero-chip-left {
@@ -1434,12 +1428,6 @@ textarea:focus-visible {
     width: min(70vw, 520px);
     max-width: 100%;
     height: auto;
-  }
-
-  #hero .hero-shape-layer {
-    left: 10%;
-    top: -3.5%;
-    width: 104%;
   }
 
   #hero .hero-chip-left {
