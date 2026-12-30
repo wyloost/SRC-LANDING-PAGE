@@ -1,7 +1,5 @@
 import type { Locale } from '../i18n';
 import { PROJECTS, type Project, type ResponsiveImageAsset } from '../portfolioData';
-import { PROJECTS_ID } from '../portfolioData.id';
-import { getAdminFirebaseIdToken } from './firebase';
 
 export type WorkCategory = 'Branding' | 'Logo Design' | 'Packaging' | 'Digital Art';
 export type WorkStatus = 'published' | 'draft';
@@ -55,6 +53,8 @@ export interface DevSessionState {
   isVercel?: boolean;
   cloudinaryEnabled: boolean;
   missingCloudinaryEnv?: string[];
+  firestoreEnabled?: boolean;
+  firestoreError?: string | null;
 }
 
 export interface UploadResult {
@@ -96,31 +96,6 @@ function makeImageAsset(src: string, fallbackWidth = 1200, fallbackHeight = 896)
   };
 }
 
-export function buildStarterWorksSeed(): ManagedWorkInput[] {
-  return PROJECTS.map((proj, index) => {
-    const idTrans = PROJECTS_ID[proj.id] || {};
-    return {
-      id: proj.id,
-      titleEn: proj.title,
-      titleId: idTrans.title || '',
-      descriptionEn: proj.description,
-      descriptionId: idTrans.description || '',
-      summaryEn: proj.summary,
-      summaryId: idTrans.summary || '',
-      category: proj.category,
-      year: proj.year,
-      thumbnail: proj.image,
-      images: [proj.image],
-      deliverables: proj.deliverables,
-      deliverablesId: idTrans.deliverables || [],
-      clientPlaceholder: proj.clientPlaceholder,
-      clientPlaceholderId: idTrans.clientPlaceholder || '',
-      status: 'published',
-      sortOrder: index,
-    };
-  });
-}
-
 export function workToLocalizedProject(
   work: ManagedWork,
   locale: Locale
@@ -159,27 +134,16 @@ export function workToLocalizedProject(
   };
 }
 
-async function apiJson<T>(
-  input: string,
-  init: RequestInit = {},
-  requireAdminBearer = false
-): Promise<T> {
+async function apiJson<T>(input: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set('X-Requested-With', 'XMLHttpRequest');
   if (typeof init.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (requireAdminBearer) {
-    const idToken = await getAdminFirebaseIdToken();
-    if (!idToken) {
-      throw new Error('Please connect your Google admin account first.');
-    }
-    headers.set('Authorization', `Bearer ${idToken}`);
-  }
-
   const response = await fetch(input, {
     ...init,
+    cache: 'no-store',
     credentials: 'include',
     headers,
   });
@@ -235,30 +199,15 @@ export async function logoutDevSession(): Promise<void> {
   await apiJson('/api/dev/logout', { method: 'POST' });
 }
 
-export async function fetchWorksFromApi(includeDrafts = false): Promise<{
+export async function fetchWorksFromApi(): Promise<{
   works: ManagedWork[];
   adminView: boolean;
 }> {
-  const headers = new Headers({ 'X-Requested-With': 'XMLHttpRequest' });
-  if (includeDrafts) {
-    const idToken = await getAdminFirebaseIdToken();
-    if (idToken) {
-      headers.set('Authorization', `Bearer ${idToken}`);
-    }
-  }
-  const response = await fetch('/api/works', {
-    method: 'GET',
-    credentials: 'include',
-    headers,
-  });
-  const data = (await response.json().catch(() => ({}))) as {
+  const data = await apiJson<{
     works?: ManagedWork[];
     adminView?: boolean;
-    error?: string;
-  };
-  if (!response.ok) {
-    throw new Error(data.error || 'Failed to fetch portfolio works');
-  }
+  }>('/api/works', { method: 'GET' });
+
   return {
     works: Array.isArray(data.works) ? data.works : [],
     adminView: Boolean(data.adminView),
@@ -266,11 +215,10 @@ export async function fetchWorksFromApi(includeDrafts = false): Promise<{
 }
 
 export async function createWorkOnServer(payload: ManagedWorkInput): Promise<ManagedWork> {
-  const res = await apiJson<{ work: ManagedWork }>(
-    '/api/works',
-    { method: 'POST', body: JSON.stringify(payload) },
-    true
-  );
+  const res = await apiJson<{ work: ManagedWork }>('/api/works', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
   return res.work;
 }
 
@@ -280,37 +228,20 @@ export async function updateWorkOnServer(
 ): Promise<ManagedWork> {
   const res = await apiJson<{ work: ManagedWork }>(
     `/api/works/${encodeURIComponent(id)}`,
-    { method: 'PUT', body: JSON.stringify(payload) },
-    true
+    { method: 'PUT', body: JSON.stringify(payload) }
   );
   return res.work;
 }
 
 export async function deleteWorkOnServer(id: string): Promise<void> {
-  await apiJson(
-    `/api/works/${encodeURIComponent(id)}`,
-    { method: 'DELETE' },
-    true
-  );
+  await apiJson(`/api/works/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 export async function reorderWorksOnServer(orderedIds: string[]): Promise<void> {
-  await apiJson(
-    '/api/works/reorder',
-    { method: 'PATCH', body: JSON.stringify({ orderedIds }) },
-    true
-  );
-}
-
-export async function seedStarterWorksOnServer(
-  works: ManagedWorkInput[]
-): Promise<ManagedWork[]> {
-  const res = await apiJson<{ works: ManagedWork[] }>(
-    '/api/works/seed',
-    { method: 'POST', body: JSON.stringify({ works }) },
-    true
-  );
-  return res.works;
+  await apiJson('/api/works/reorder', {
+    method: 'PATCH',
+    body: JSON.stringify({ orderedIds }),
+  });
 }
 
 async function optimizeImageInBrowser(
@@ -341,7 +272,6 @@ async function optimizeImageInBrowser(
       );
       if (!blob) return file;
 
-      // Keep original if already WebP and smaller without resizing
       if (file.type === 'image/webp' && scale === 1 && blob.size >= file.size) {
         return file;
       }
@@ -370,14 +300,10 @@ export async function uploadWorkImage(
   }
 
   onProgress?.(5);
-  const sig = await apiJson<CloudinarySignatureResponse>(
-    '/api/upload/signature',
-    {
-      method: 'POST',
-      body: JSON.stringify({ purpose }),
-    },
-    true
-  );
+  const sig = await apiJson<CloudinarySignatureResponse>('/api/upload/signature', {
+    method: 'POST',
+    body: JSON.stringify({ purpose }),
+  });
 
   onProgress?.(12);
   const optimizedFile = await optimizeImageInBrowser(file, purpose);
@@ -386,7 +312,6 @@ export async function uploadWorkImage(
     const xhr = new XMLHttpRequest();
     const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(sig.cloudName)}/image/upload`;
     xhr.open('POST', endpoint);
-    // Cross-origin Cloudinary upload must NOT set withCredentials=true when using wildcard CORS
     xhr.withCredentials = false;
     xhr.timeout = 45000;
 

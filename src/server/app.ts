@@ -2,7 +2,16 @@ import crypto from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { adminAuth, firebaseConfig } from '../lib/firebase-admin.js';
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentSnapshot,
+} from 'firebase-admin/firestore';
+import {
+  adminDb,
+  firebaseAdminError,
+  firebaseConfig,
+} from '../lib/firebase-admin.js';
 
 dotenv.config();
 
@@ -12,7 +21,6 @@ const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_LOGIN_ATTEMPTS = 5;
 const ALLOWED_CATEGORIES = ['Branding', 'Packaging', 'Logo Design', 'Digital Art'] as const;
 const ALLOWED_STATUSES = ['published', 'draft'] as const;
-const ADMIN_EMAIL = 'wyloostudio@gmail.com';
 const CLOUDINARY_FOLDER = 'shakdsgn-works';
 
 function resolveSessionSecret(): string {
@@ -23,6 +31,7 @@ function resolveSessionSecret(): string {
   const seedParts = [
     (process.env.DEV_ACCESS_CODE || '').trim(),
     (process.env.CLOUDINARY_API_SECRET || '').trim(),
+    (process.env.FIREBASE_SERVICE_ACCOUNT || '').trim(),
     firebaseConfig.projectId,
     firebaseConfig.apiKey,
   ].filter(Boolean);
@@ -73,8 +82,6 @@ interface ValidatedWorkInput {
 
 interface AdminRequest extends Request {
   devSession?: DevSessionPayload;
-  firebaseUid?: string;
-  firebaseIdToken?: string;
 }
 
 function getConfiguredAccessCode(): string {
@@ -249,37 +256,6 @@ function requireDevSession(req: AdminRequest, res: Response, next: NextFunction)
   next();
 }
 
-async function requireFirebaseAdmin(
-  req: AdminRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const authHeader = req.get('authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Unauthorized: Missing Google admin authorization token.' });
-    return;
-  }
-  const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) {
-    res.status(401).json({ error: 'Unauthorized: Empty Google admin authorization token.' });
-    return;
-  }
-
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    if (decoded.email !== ADMIN_EMAIL || decoded.email_verified !== true) {
-      res.status(403).json({ error: 'Forbidden: Admin email verification required.' });
-      return;
-    }
-    req.firebaseUid = decoded.uid;
-    req.firebaseIdToken = token;
-    next();
-  } catch (error) {
-    console.error('Failed to verify Firebase ID token:', error);
-    res.status(401).json({ error: 'Unauthorized: Invalid or expired Google admin token.' });
-  }
-}
-
 function sanitizeImageUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -432,72 +408,73 @@ function validateWorkPayload(body: Record<string, unknown>, requireId = false): 
   };
 }
 
-function getFirestoreDocRoot(): string {
-  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
-  return `projects/${firebaseConfig.projectId}/databases/${dbId}/documents`;
-}
-
-function getFirestoreBaseUrl(): string {
-  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
-  return `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${encodeURIComponent(dbId)}/documents`;
-}
-
-type FirestoreFieldValue =
-  | { stringValue: string }
-  | { integerValue: string }
-  | { timestampValue: string }
-  | { arrayValue: { values?: FirestoreFieldValue[] } };
-
-function toFirestoreFields(
-  work: ValidatedWorkInput,
-  ownerId?: string
-): Record<string, FirestoreFieldValue> {
-  const toArrayVal = (items: string[]): FirestoreFieldValue => ({
-    arrayValue: items.length
-      ? { values: items.map((s) => ({ stringValue: s })) }
-      : {},
-  });
-
-  const fields: Record<string, FirestoreFieldValue> = {
-    titleEn: { stringValue: work.titleEn },
-    titleId: { stringValue: work.titleId },
-    descriptionEn: { stringValue: work.descriptionEn },
-    descriptionId: { stringValue: work.descriptionId },
-    summaryEn: { stringValue: work.summaryEn },
-    summaryId: { stringValue: work.summaryId },
-    category: { stringValue: work.category },
-    year: { stringValue: work.year },
-    thumbnail: { stringValue: work.thumbnail },
-    images: toArrayVal(work.images),
-    deliverables: toArrayVal(work.deliverables),
-    deliverablesId: toArrayVal(work.deliverablesId),
-    clientPlaceholder: { stringValue: work.clientPlaceholder },
-    clientPlaceholderId: { stringValue: work.clientPlaceholderId },
-    status: { stringValue: work.status },
-    sortOrder: { integerValue: String(work.sortOrder) },
+function workInputToFirestoreDoc(work: ValidatedWorkInput): Record<string, unknown> {
+  return {
+    titleEn: work.titleEn,
+    titleId: work.titleId,
+    descriptionEn: work.descriptionEn,
+    descriptionId: work.descriptionId,
+    summaryEn: work.summaryEn,
+    summaryId: work.summaryId,
+    category: work.category,
+    year: work.year,
+    thumbnail: work.thumbnail,
+    images: work.images,
+    deliverables: work.deliverables,
+    deliverablesId: work.deliverablesId,
+    clientPlaceholder: work.clientPlaceholder,
+    clientPlaceholderId: work.clientPlaceholderId,
+    status: work.status,
+    sortOrder: work.sortOrder,
   };
-  if (ownerId) {
-    fields.ownerId = { stringValue: ownerId };
+}
+
+function timestampToIso(val: unknown): string {
+  if (val instanceof Timestamp) {
+    return val.toDate().toISOString();
   }
-  return fields;
+  if (val && typeof val === 'object' && 'toDate' in val && typeof (val as { toDate: () => Date }).toDate === 'function') {
+    return (val as { toDate: () => Date }).toDate().toISOString();
+  }
+  return typeof val === 'string' ? val : '';
 }
 
-async function commitFirestoreWrites(
-  idToken: string,
-  writes: Array<Record<string, unknown>>
-): Promise<globalThis.Response> {
-  const baseUrl = getFirestoreBaseUrl();
-  return fetch(`${baseUrl}:commit`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ writes }),
-  });
+function snapshotToManagedWork(doc: DocumentSnapshot): Record<string, unknown> {
+  const data = doc.data() || {};
+  const str = (key: string): string => (typeof data[key] === 'string' ? (data[key] as string) : '');
+  const strArr = (key: string): string[] =>
+    Array.isArray(data[key])
+      ? (data[key] as unknown[]).filter((v): v is string => typeof v === 'string')
+      : [];
+  const rawSort = data.sortOrder;
+  const sortOrder =
+    typeof rawSort === 'number' && Number.isFinite(rawSort) ? Math.trunc(rawSort) : 0;
+
+  return {
+    id: doc.id,
+    titleEn: str('titleEn'),
+    titleId: str('titleId'),
+    descriptionEn: str('descriptionEn'),
+    descriptionId: str('descriptionId'),
+    summaryEn: str('summaryEn'),
+    summaryId: str('summaryId'),
+    category: normalizeCategory(data.category) || 'Branding',
+    year: str('year') || '2026',
+    thumbnail: str('thumbnail'),
+    images: strArr('images'),
+    deliverables: strArr('deliverables'),
+    deliverablesId: strArr('deliverablesId'),
+    clientPlaceholder: str('clientPlaceholder'),
+    clientPlaceholderId: str('clientPlaceholderId'),
+    status: str('status') === 'draft' ? 'draft' : 'published',
+    sortOrder,
+    createdAt: timestampToIso(data.createdAt),
+    updatedAt: timestampToIso(data.updatedAt),
+  };
 }
 
-function decodeFirestoreWork(doc: {
+// Public read fallback when FIREBASE_SERVICE_ACCOUNT is not configured yet
+function decodeRestWork(doc: {
   name: string;
   fields?: Record<string, Record<string, unknown>>;
 }): Record<string, unknown> {
@@ -529,7 +506,7 @@ function decodeFirestoreWork(doc: {
     descriptionId: str('descriptionId'),
     summaryEn: str('summaryEn'),
     summaryId: str('summaryId'),
-    category: str('category') || 'Branding',
+    category: normalizeCategory(str('category')) || 'Branding',
     year: str('year') || '2026',
     thumbnail: str('thumbnail'),
     images: strArr('images'),
@@ -539,10 +516,45 @@ function decodeFirestoreWork(doc: {
     clientPlaceholderId: str('clientPlaceholderId'),
     status: str('status') === 'draft' ? 'draft' : 'published',
     sortOrder: intVal('sortOrder'),
-    ownerId: str('ownerId'),
     createdAt: typeof f.createdAt?.timestampValue === 'string' ? f.createdAt.timestampValue : '',
     updatedAt: typeof f.updatedAt?.timestampValue === 'string' ? f.updatedAt.timestampValue : '',
   };
+}
+
+async function fetchPublishedWorksViaRest(): Promise<Array<Record<string, unknown>>> {
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const baseUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${encodeURIComponent(dbId)}/documents`;
+  const resp = await fetch(`${baseUrl}:runQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: 'works' }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: 'status' },
+            op: 'EQUAL',
+            value: { stringValue: 'published' },
+          },
+        },
+        limit: 100,
+      },
+    }),
+  });
+
+  if (!resp.ok) {
+    const errBody = await resp.text();
+    throw new Error(`Firestore REST runQuery failed (${resp.status}): ${errBody}`);
+  }
+
+  const results = (await resp.json()) as Array<{
+    document?: { name: string; fields?: Record<string, Record<string, unknown>> };
+  }>;
+
+  return results
+    .map((row) => (row.document ? decodeRestWork(row.document) : null))
+    .filter((w): w is Record<string, unknown> => w !== null)
+    .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
 }
 
 export function createApiApp(): express.Express {
@@ -570,6 +582,8 @@ export function createApiApp(): express.Express {
       isVercel: isRunningOnVercel(),
       cloudinaryEnabled: cloudinary.missingEnvVars.length === 0,
       missingCloudinaryEnv: cloudinary.missingEnvVars,
+      firestoreEnabled: Boolean(adminDb),
+      firestoreError: firebaseAdminError,
     });
   });
 
@@ -683,458 +697,257 @@ export function createApiApp(): express.Express {
     res.json({ authenticated: false });
   });
 
-  // Server-signed Cloudinary direct upload parameters (valid admin session required; API secret never leaves server)
-  app.post(
-    '/api/upload/signature',
-    requireSameOrigin,
-    requireDevSession,
-    requireFirebaseAdmin,
-    (req: AdminRequest, res) => {
-      const cloudinary = getCloudinaryConfig();
-      if (cloudinary.missingEnvVars.length > 0) {
-        res.status(503).json({
-          error: `Cloudinary upload is not configured. Missing server env variable(s): ${cloudinary.missingEnvVars.join(', ')}.`,
-          missingCloudinaryEnv: cloudinary.missingEnvVars,
-        });
-        return;
-      }
-
-      const purpose = req.body?.purpose === 'thumbnail' ? 'thumbnail' : 'gallery';
-      const timestamp = Math.floor(Date.now() / 1000);
-      const folder = CLOUDINARY_FOLDER;
-      const format = 'webp';
-      const transformation =
-        purpose === 'thumbnail'
-          ? 'c_limit,w_960,q_auto:good'
-          : 'c_limit,w_1800,q_auto:good';
-
-      // Cloudinary requires all signed params sorted lexicographically with api_secret appended
-      const paramsToSign: Record<string, string | number> = {
-        folder,
-        format,
-        timestamp,
-        transformation,
-      };
-      const stringToSign =
-        Object.keys(paramsToSign)
-          .sort()
-          .map((key) => `${key}=${paramsToSign[key]}`)
-          .join('&') + cloudinary.apiSecret;
-
-      const signature = crypto
-        .createHash('sha1')
-        .update(stringToSign)
-        .digest('hex');
-
-      res.setHeader('Cache-Control', 'no-store');
-      res.json({
-        cloudName: cloudinary.cloudName,
-        apiKey: cloudinary.apiKey,
-        timestamp,
-        folder,
-        format,
-        transformation,
-        signature,
+  // Server-signed Cloudinary direct upload parameters (valid httpOnly developer session required)
+  app.post('/api/upload/signature', requireSameOrigin, requireDevSession, (req, res) => {
+    const cloudinary = getCloudinaryConfig();
+    if (cloudinary.missingEnvVars.length > 0) {
+      res.status(503).json({
+        error: `Cloudinary upload is not configured. Missing server env variable(s): ${cloudinary.missingEnvVars.join(', ')}.`,
+        missingCloudinaryEnv: cloudinary.missingEnvVars,
       });
+      return;
     }
-  );
 
-  // Public & Admin read works
+    const purpose = req.body?.purpose === 'thumbnail' ? 'thumbnail' : 'gallery';
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = CLOUDINARY_FOLDER;
+    const format = 'webp';
+    const transformation =
+      purpose === 'thumbnail'
+        ? 'c_limit,w_960,q_auto:good'
+        : 'c_limit,w_1800,q_auto:good';
+
+    const paramsToSign: Record<string, string | number> = {
+      folder,
+      format,
+      timestamp,
+      transformation,
+    };
+    const stringToSign =
+      Object.keys(paramsToSign)
+        .sort()
+        .map((key) => `${key}=${paramsToSign[key]}`)
+        .join('&') + cloudinary.apiSecret;
+
+    const signature = crypto
+      .createHash('sha1')
+      .update(stringToSign)
+      .digest('hex');
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      cloudName: cloudinary.cloudName,
+      apiKey: cloudinary.apiKey,
+      timestamp,
+      folder,
+      format,
+      transformation,
+      signature,
+    });
+  });
+
+  // Read works: httpOnly developer session gets published + drafts; visitors get published only
   app.get('/api/works', async (req, res) => {
-    const baseUrl = getFirestoreBaseUrl();
     const session = verifySessionToken(req.cookies?.[SESSION_COOKIE_NAME]);
-    const authHeader = req.get('authorization');
-    let idToken: string | undefined;
-
-    if (session && authHeader?.startsWith('Bearer ')) {
-      const candidate = authHeader.slice('Bearer '.length).trim();
-      if (candidate) {
-        try {
-          const decoded = await adminAuth.verifyIdToken(candidate);
-          if (decoded.email === ADMIN_EMAIL && decoded.email_verified === true) {
-            idToken = candidate;
-          }
-        } catch {
-          idToken = undefined;
-        }
-      }
-    }
+    const isAdmin = Boolean(session);
 
     try {
-      const queryBody = idToken
-        ? {
-            structuredQuery: {
-              from: [{ collectionId: 'works' }],
-              orderBy: [{ field: { fieldPath: 'sortOrder' }, direction: 'ASCENDING' }],
-              limit: 100,
-            },
-          }
-        : {
-            structuredQuery: {
-              from: [{ collectionId: 'works' }],
-              where: {
-                fieldFilter: {
-                  field: { fieldPath: 'status' },
-                  op: 'EQUAL',
-                  value: { stringValue: 'published' },
-                },
-              },
-              limit: 100,
-            },
-          };
+      res.setHeader('Cache-Control', 'no-store');
 
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (idToken) {
-        headers.Authorization = `Bearer ${idToken}`;
-      }
-
-      const resp = await fetch(`${baseUrl}:runQuery`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(queryBody),
-      });
-
-      if (!resp.ok) {
-        const errBody = await resp.text();
-        console.error('Firestore runQuery failed:', resp.status, errBody);
-        res.status(502).json({ error: 'Failed to load portfolio works from database.' });
+      if (!adminDb) {
+        if (isAdmin) {
+          res.status(503).json({
+            error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+          });
+          return;
+        }
+        const publicWorks = await fetchPublishedWorksViaRest();
+        res.json({ works: publicWorks, adminView: false });
         return;
       }
 
-      const results = (await resp.json()) as Array<{
-        document?: { name: string; fields?: Record<string, Record<string, unknown>> };
-      }>;
-      const works = results
-        .map((row) => (row.document ? decodeFirestoreWork(row.document) : null))
-        .filter((w): w is Record<string, unknown> => w !== null)
-        .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
+      if (isAdmin) {
+        const snapshot = await adminDb
+          .collection('works')
+          .orderBy('sortOrder', 'asc')
+          .limit(100)
+          .get();
+        const works = snapshot.docs.map(snapshotToManagedWork);
+        res.json({ works, adminView: true });
+        return;
+      }
 
-      res.setHeader('Cache-Control', 'no-store');
-      res.json({ works, adminView: Boolean(idToken) });
+      const snapshot = await adminDb
+        .collection('works')
+        .where('status', '==', 'published')
+        .limit(100)
+        .get();
+      const works = snapshot.docs
+        .map(snapshotToManagedWork)
+        .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
+      res.json({ works, adminView: false });
     } catch (error) {
       console.error('Failed to fetch works:', error);
-      res.status(500).json({ error: 'Unable to reach portfolio database.' });
+      res.status(500).json({ error: 'Unable to load portfolio works from database.' });
     }
   });
 
-  // Server-checked Create Work
-  app.post(
-    '/api/works',
-    requireSameOrigin,
-    requireDevSession,
-    requireFirebaseAdmin,
-    async (req: AdminRequest, res) => {
-      const validated = validateWorkPayload(req.body || {}, false);
-      if (!validated.data) {
-        res.status(400).json({ error: validated.error || 'Invalid portfolio work payload.' });
-        return;
-      }
-      const work = validated.data;
-      const docId =
-        work.id ||
-        `${work.titleEn
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-|-$/g, '')
-          .slice(0, 48) || 'work'}-${crypto.randomBytes(3).toString('hex')}`;
-
-      const docName = `${getFirestoreDocRoot()}/works/${docId}`;
-      const baseUrl = getFirestoreBaseUrl();
-
-      try {
-        const commitResp = await commitFirestoreWrites(req.firebaseIdToken!, [
-          {
-            currentDocument: { exists: false },
-            update: {
-              name: docName,
-              fields: toFirestoreFields(work, req.firebaseUid!),
-            },
-            updateTransforms: [
-              { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
-              { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
-            ],
-          },
-        ]);
-
-        if (!commitResp.ok) {
-          const text = await commitResp.text();
-          console.error('Firestore create work failed:', commitResp.status, text);
-          res.status(commitResp.status === 403 ? 403 : 502).json({
-            error: 'Database rejected work creation.',
-          });
-          return;
-        }
-
-        const docResp = await fetch(`${baseUrl}/works/${encodeURIComponent(docId)}`, {
-          headers: { Authorization: `Bearer ${req.firebaseIdToken}` },
-        });
-        if (!docResp.ok) {
-          res.status(201).json({
-            work: {
-              ...work,
-              id: docId,
-              ownerId: req.firebaseUid!,
-            },
-          });
-          return;
-        }
-        const createdDoc = (await docResp.json()) as {
-          name: string;
-          fields?: Record<string, Record<string, unknown>>;
-        };
-        res.status(201).json({ work: decodeFirestoreWork(createdDoc) });
-      } catch (error) {
-        console.error('Create work error:', error);
-        res.status(500).json({ error: 'Failed to create portfolio work.' });
-      }
+  // Server-checked Create Work (firebase-admin + httpOnly session)
+  app.post('/api/works', requireSameOrigin, requireDevSession, async (req, res) => {
+    if (!adminDb) {
+      res.status(503).json({
+        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+      });
+      return;
     }
-  );
+
+    const validated = validateWorkPayload(req.body || {}, false);
+    if (!validated.data) {
+      res.status(400).json({ error: validated.error || 'Invalid portfolio work payload.' });
+      return;
+    }
+    const work = validated.data;
+    const docId =
+      work.id ||
+      `${work.titleEn
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 48) || 'work'}-${crypto.randomBytes(3).toString('hex')}`;
+
+    try {
+      const docRef = adminDb.collection('works').doc(docId);
+      await docRef.create({
+        ...workInputToFirestoreDoc(work),
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      const createdSnap = await docRef.get();
+      res.status(201).json({
+        work: createdSnap.exists
+          ? snapshotToManagedWork(createdSnap)
+          : { ...workInputToFirestoreDoc(work), id: docId },
+      });
+    } catch (error) {
+      console.error('Create work error:', error);
+      res.status(500).json({ error: 'Failed to create portfolio work.' });
+    }
+  });
 
   // Server-checked Reorder Works (placed before /:id)
-  app.patch(
-    '/api/works/reorder',
-    requireSameOrigin,
-    requireDevSession,
-    requireFirebaseAdmin,
-    async (req: AdminRequest, res) => {
-      const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : null;
-      if (
-        !orderedIds ||
-        orderedIds.length === 0 ||
-        orderedIds.length > 100 ||
-        !orderedIds.every(
-          (id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)
-        )
-      ) {
-        res.status(400).json({ error: 'Invalid orderedIds list.' });
-        return;
-      }
-
-      const docRoot = getFirestoreDocRoot();
-      try {
-        const writes = orderedIds.map((id: string, index: number) => ({
-          currentDocument: { exists: true },
-          updateMask: { fieldPaths: ['sortOrder', 'updatedAt'] },
-          update: {
-            name: `${docRoot}/works/${id}`,
-            fields: {
-              sortOrder: { integerValue: String(index) },
-            },
-          },
-          updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
-        }));
-
-        const commitResp = await commitFirestoreWrites(req.firebaseIdToken!, writes);
-        if (!commitResp.ok) {
-          const text = await commitResp.text();
-          console.error('Firestore reorder failed:', commitResp.status, text);
-          res.status(commitResp.status === 403 ? 403 : 502).json({
-            error: 'Failed to save new order.',
-          });
-          return;
-        }
-        res.json({ ok: true });
-      } catch (error) {
-        console.error('Reorder works error:', error);
-        res.status(500).json({ error: 'Failed to save new order.' });
-      }
+  app.patch('/api/works/reorder', requireSameOrigin, requireDevSession, async (req, res) => {
+    if (!adminDb) {
+      res.status(503).json({
+        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+      });
+      return;
     }
-  );
 
-  // Server-checked Seed Existing Works
-  app.post(
-    '/api/works/seed',
-    requireSameOrigin,
-    requireDevSession,
-    requireFirebaseAdmin,
-    async (req: AdminRequest, res) => {
-      const items = Array.isArray(req.body?.works) ? req.body.works : null;
-      if (!items || items.length === 0 || items.length > 20) {
-        res.status(400).json({ error: 'Invalid seed works payload.' });
-        return;
-      }
+    const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : null;
+    if (
+      !orderedIds ||
+      orderedIds.length === 0 ||
+      orderedIds.length > 100 ||
+      new Set(orderedIds).size !== orderedIds.length ||
+      !orderedIds.every(
+        (id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)
+      )
+    ) {
+      res.status(400).json({ error: 'Invalid orderedIds list.' });
+      return;
+    }
 
-      const baseUrl = getFirestoreBaseUrl();
-      const docRoot = getFirestoreDocRoot();
-      const writes: Array<Record<string, unknown>> = [];
-
-      try {
-        for (let idx = 0; idx < items.length; idx += 1) {
-          const rawItem = items[idx];
-          if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) {
-            res.status(400).json({ error: 'Invalid seed entry format.' });
-            return;
-          }
-          const validated = validateWorkPayload(
-            { ...(rawItem as Record<string, unknown>), sortOrder: idx },
-            true
-          );
-          if (!validated.data || !validated.data.id) {
-            res.status(400).json({ error: validated.error || 'Invalid seed entry.' });
-            return;
-          }
-          const work = validated.data;
-          const docUrl = `${baseUrl}/works/${encodeURIComponent(work.id!)}`;
-          const checkResp = await fetch(docUrl, {
-            headers: { Authorization: `Bearer ${req.firebaseIdToken}` },
-          });
-          if (checkResp.ok) {
-            continue;
-          }
-
-          writes.push({
-            currentDocument: { exists: false },
-            update: {
-              name: `${docRoot}/works/${work.id!}`,
-              fields: toFirestoreFields(work, req.firebaseUid!),
-            },
-            updateTransforms: [
-              { fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' },
-              { fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' },
-            ],
-          });
-        }
-
-        if (writes.length > 0) {
-          const commitResp = await commitFirestoreWrites(req.firebaseIdToken!, writes);
-          if (!commitResp.ok) {
-            const text = await commitResp.text();
-            throw new Error(`Seed commit failed: ${commitResp.status} ${text}`);
-          }
-        }
-
-        const listResp = await fetch(`${baseUrl}:runQuery`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${req.firebaseIdToken}`,
-          },
-          body: JSON.stringify({
-            structuredQuery: {
-              from: [{ collectionId: 'works' }],
-              orderBy: [{ field: { fieldPath: 'sortOrder' }, direction: 'ASCENDING' }],
-              limit: 100,
-            },
-          }),
+    try {
+      const batch = adminDb.batch();
+      orderedIds.forEach((id: string, index: number) => {
+        const docRef = adminDb!.collection('works').doc(id);
+        batch.update(docRef, {
+          sortOrder: index,
+          updatedAt: FieldValue.serverTimestamp(),
         });
-        if (!listResp.ok) {
-          res.status(201).json({ works: [] });
-          return;
-        }
-        const results = (await listResp.json()) as Array<{
-          document?: { name: string; fields?: Record<string, Record<string, unknown>> };
-        }>;
-        const works = results
-          .map((r) => (r.document ? decodeFirestoreWork(r.document) : null))
-          .filter((w): w is Record<string, unknown> => w !== null);
-
-        res.status(201).json({ works });
-      } catch (error) {
-        console.error('Seed works error:', error);
-        res.status(500).json({ error: 'Failed to migrate starter works to database.' });
-      }
+      });
+      await batch.commit();
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('Reorder works error:', error);
+      res.status(500).json({ error: 'Failed to save new order.' });
     }
-  );
+  });
 
-  // Server-checked Update Work
-  app.put(
-    '/api/works/:id',
-    requireSameOrigin,
-    requireDevSession,
-    requireFirebaseAdmin,
-    async (req: AdminRequest, res) => {
-      const workId = req.params.id;
-      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(workId)) {
-        res.status(400).json({ error: 'Invalid work ID.' });
+  // Server-checked Update Work (firebase-admin + httpOnly session)
+  app.put('/api/works/:id', requireSameOrigin, requireDevSession, async (req, res) => {
+    if (!adminDb) {
+      res.status(503).json({
+        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+      });
+      return;
+    }
+
+    const workId = req.params.id;
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(workId)) {
+      res.status(400).json({ error: 'Invalid work ID.' });
+      return;
+    }
+
+    const validated = validateWorkPayload({ ...req.body, id: workId }, true);
+    if (!validated.data) {
+      res.status(400).json({ error: validated.error || 'Invalid portfolio work payload.' });
+      return;
+    }
+
+    try {
+      const docRef = adminDb.collection('works').doc(workId);
+      const existingSnap = await docRef.get();
+      if (!existingSnap.exists) {
+        res.status(404).json({ error: 'Portfolio work not found.' });
         return;
       }
 
-      const validated = validateWorkPayload({ ...req.body, id: workId }, true);
-      if (!validated.data) {
-        res.status(400).json({ error: validated.error || 'Invalid portfolio work payload.' });
+      await docRef.update({
+        ...workInputToFirestoreDoc(validated.data),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      const updatedSnap = await docRef.get();
+      res.json({
+        work: updatedSnap.exists
+          ? snapshotToManagedWork(updatedSnap)
+          : { ...workInputToFirestoreDoc(validated.data), id: workId },
+      });
+    } catch (error) {
+      console.error('Update work error:', error);
+      res.status(500).json({ error: 'Failed to update portfolio work.' });
+    }
+  });
+
+  // Server-checked Delete Work (firebase-admin + httpOnly session)
+  app.delete('/api/works/:id', requireSameOrigin, requireDevSession, async (req, res) => {
+    if (!adminDb) {
+      res.status(503).json({
+        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+      });
+      return;
+    }
+
+    const workId = req.params.id;
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(workId)) {
+      res.status(400).json({ error: 'Invalid work ID.' });
+      return;
+    }
+
+    try {
+      const docRef = adminDb.collection('works').doc(workId);
+      const existingSnap = await docRef.get();
+      if (!existingSnap.exists) {
+        res.status(404).json({ error: 'Portfolio work not found.' });
         return;
       }
-
-      const baseUrl = getFirestoreBaseUrl();
-      const docUrl = `${baseUrl}/works/${encodeURIComponent(workId)}`;
-      const docName = `${getFirestoreDocRoot()}/works/${workId}`;
-
-      try {
-        const updateFields = toFirestoreFields(validated.data);
-        const maskFieldPaths = [...Object.keys(updateFields), 'updatedAt'];
-
-        const commitResp = await commitFirestoreWrites(req.firebaseIdToken!, [
-          {
-            currentDocument: { exists: true },
-            updateMask: { fieldPaths: maskFieldPaths },
-            update: {
-              name: docName,
-              fields: updateFields,
-            },
-            updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
-          },
-        ]);
-
-        if (!commitResp.ok) {
-          const text = await commitResp.text();
-          console.error('Firestore update work failed:', commitResp.status, text);
-          res.status(commitResp.status === 403 ? 403 : 502).json({
-            error: 'Database rejected work update.',
-          });
-          return;
-        }
-
-        const updatedResp = await fetch(docUrl, {
-          headers: { Authorization: `Bearer ${req.firebaseIdToken}` },
-        });
-        if (!updatedResp.ok) {
-          res.json({ work: { ...validated.data, id: workId } });
-          return;
-        }
-        const updatedDoc = (await updatedResp.json()) as {
-          name: string;
-          fields?: Record<string, Record<string, unknown>>;
-        };
-        res.json({ work: decodeFirestoreWork(updatedDoc) });
-      } catch (error) {
-        console.error('Update work error:', error);
-        res.status(500).json({ error: 'Failed to update portfolio work.' });
-      }
+      await docRef.delete();
+      res.json({ deletedId: workId });
+    } catch (error) {
+      console.error('Delete work error:', error);
+      res.status(500).json({ error: 'Failed to delete portfolio work.' });
     }
-  );
-
-  // Server-checked Delete Work
-  app.delete(
-    '/api/works/:id',
-    requireSameOrigin,
-    requireDevSession,
-    requireFirebaseAdmin,
-    async (req: AdminRequest, res) => {
-      const workId = req.params.id;
-      if (!/^[a-zA-Z0-9_-]{1,128}$/.test(workId)) {
-        res.status(400).json({ error: 'Invalid work ID.' });
-        return;
-      }
-
-      const baseUrl = getFirestoreBaseUrl();
-      try {
-        const delResp = await fetch(`${baseUrl}/works/${encodeURIComponent(workId)}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${req.firebaseIdToken}` },
-        });
-        if (!delResp.ok) {
-          res.status(delResp.status === 404 ? 404 : 502).json({
-            error: 'Failed to delete portfolio work.',
-          });
-          return;
-        }
-        res.json({ deletedId: workId });
-      } catch (error) {
-        console.error('Delete work error:', error);
-        res.status(500).json({ error: 'Failed to delete portfolio work.' });
-      }
-    }
-  );
+  });
 
   // Return clean 404 JSON for unmatched API routes
   app.use('/api/*', (_req, res) => {

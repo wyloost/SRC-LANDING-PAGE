@@ -2,7 +2,7 @@
   "entities": {
     "PortfolioWork": {
       "title": "PortfolioWork",
-      "description": "A published or draft creative portfolio case study with bilingual copy, category, display order, thumbnail, and full-width gallery images.",
+      "description": "A published or draft creative portfolio case study with bilingual copy, category, display order, thumbnail, and full-width gallery images. Managed exclusively via server-side firebase-admin API routes.",
       "type": "object",
       "properties": {
         "titleEn": {
@@ -86,12 +86,6 @@
           "type": "integer",
           "description": "Zero-based display sort order"
         },
-        "ownerId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the portfolio admin creator",
-          "minLength": 1,
-          "maxLength": 128
-        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -112,33 +106,15 @@
         "images",
         "status",
         "sortOrder",
-        "ownerId",
         "createdAt",
         "updatedAt"
       ]
-    },
-    "AdminRecord": {
-      "title": "AdminRecord",
-      "description": "Read-only allowlist entry keyed by Firebase Auth UID for admin verification.",
-      "type": "object",
-      "properties": {
-        "email": {
-          "type": "string",
-          "format": "email",
-          "maxLength": 200
-        }
-      },
-      "required": ["email"]
     }
   },
   "firestore": {
     "/works/{workId}": {
       "schema": { "$ref": "#/entities/PortfolioWork" },
-      "description": "Portfolio works collection. Public visitors have read-only access to published documents; authenticated admins can manage all works."
-    },
-    "/admins/{adminUid}": {
-      "schema": { "$ref": "#/entities/AdminRecord" },
-      "description": "Admin UID registry locked against client writes."
+      "description": "Portfolio works collection. Public clients have read-only access to published documents; all mutations run exclusively on the server via firebase-admin."
     }
   }
 }

@@ -27,7 +27,6 @@ import {
   Award,
   Clock,
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
 import { useTranslation } from 'react-i18next';
 import {
   DESIGNER_PROFILE,
@@ -55,16 +54,10 @@ import { ServicesSelector } from './components/ServicesSelector';
 import { HeroTypingLine } from './components/HeroTypingLine';
 import { CustomSelect } from './components/CustomSelect';
 import { DeveloperModal } from './components/DeveloperModal';
+import { testFirestoreConnection } from './lib/firebase';
 import {
-  ADMIN_EMAIL,
-  subscribeFirebaseAuth,
-  testFirestoreConnection,
-} from './lib/firebase';
-import {
-  buildStarterWorksSeed,
   fetchDevSession,
   fetchWorksFromApi,
-  seedStarterWorksOnServer,
   workToLocalizedProject,
   type DevSessionState,
   type ManagedWork,
@@ -241,11 +234,9 @@ export default function App() {
     needsSetup: false,
     cloudinaryEnabled: false,
   });
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [dbWorks, setDbWorks] = useState<ManagedWork[]>([]);
-  const [dbWorksLoaded, setDbWorksLoaded] = useState(false);
+  const [dbFetchOk, setDbFetchOk] = useState(false);
   const [dbIsAdminView, setDbIsAdminView] = useState(false);
-  const autoSeededRef = useRef(false);
 
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [activeCategory, setActiveCategory] = useState<string>('All');
@@ -257,7 +248,7 @@ export default function App() {
     .map((w) => workToLocalizedProject(w, locale));
 
   const projects =
-    dbIsAdminView || dbWorks.length > 0 ? publishedDbProjects : staticProjects;
+    dbFetchOk || dbIsAdminView || dbWorks.length > 0 ? publishedDbProjects : staticProjects;
 
   const selectedProject = selectedProjectId
     ? projects.find((p) => p.id === selectedProjectId) ?? null
@@ -268,14 +259,14 @@ export default function App() {
   );
   const [heroCutoutFailed, setHeroCutoutFailed] = useState(false);
 
-  const refreshWorks = useCallback(async (includeDrafts: boolean) => {
+  const refreshWorks = useCallback(async () => {
     try {
-      const res = await fetchWorksFromApi(includeDrafts);
+      const res = await fetchWorksFromApi();
       setDbWorks(res.works);
       setDbIsAdminView(res.adminView);
-      setDbWorksLoaded(true);
+      setDbFetchOk(true);
     } catch {
-      setDbWorksLoaded(true);
+      // Keep fallback/current works if database read is unavailable
     }
   }, []);
 
@@ -285,38 +276,11 @@ export default function App() {
     void fetchDevSession()
       .then((s) => setDevSession(s))
       .catch(() => {});
-    const unsubscribe = subscribeFirebaseAuth((user) => {
-      setFirebaseUser(user);
-    });
-    return () => unsubscribe();
   }, []);
 
   useEffect(() => {
-    const canAdminRead =
-      devSession.authenticated && firebaseUser?.email === ADMIN_EMAIL;
-    void refreshWorks(canAdminRead);
-  }, [devSession.authenticated, firebaseUser, refreshWorks]);
-
-  useEffect(() => {
-    const canAdminWrite =
-      devSession.authenticated && firebaseUser?.email === ADMIN_EMAIL;
-    if (
-      canAdminWrite &&
-      dbWorksLoaded &&
-      dbIsAdminView &&
-      dbWorks.length === 0 &&
-      !autoSeededRef.current
-    ) {
-      autoSeededRef.current = true;
-      void seedStarterWorksOnServer(buildStarterWorksSeed())
-        .then((seeded) => {
-          if (seeded.length > 0) setDbWorks(seeded);
-        })
-        .catch(() => {
-          autoSeededRef.current = false;
-        });
-    }
-  }, [devSession.authenticated, firebaseUser, dbWorksLoaded, dbIsAdminView, dbWorks.length]);
+    void refreshWorks();
+  }, [devSession.authenticated, refreshWorks]);
 
   const heroFallbackIdxRef = useRef<number>(0);
   const heroParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -2665,7 +2629,6 @@ export default function App() {
         onClose={() => setDevModalOpen(false)}
         session={devSession}
         onSessionChange={setDevSession}
-        firebaseUser={firebaseUser}
         works={dbWorks}
         onWorksUpdated={setDbWorks}
         onRefreshWorks={refreshWorks}

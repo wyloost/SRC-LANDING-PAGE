@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowUp,
   Check,
-  Database,
   Eye,
   EyeOff,
   ImagePlus,
@@ -20,20 +19,12 @@ import {
   UploadCloud,
   X,
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
 import {
-  ADMIN_EMAIL,
-  signInDeveloperWithGoogle,
-  signOutFirebaseUser,
-} from '../lib/firebase';
-import {
-  buildStarterWorksSeed,
   createWorkOnServer,
   deleteWorkOnServer,
   loginDevCode,
   logoutDevSession,
   reorderWorksOnServer,
-  seedStarterWorksOnServer,
   setupDevCode,
   updateWorkOnServer,
   uploadWorkImage,
@@ -50,10 +41,9 @@ interface DeveloperModalProps {
   onClose: () => void;
   session: DevSessionState;
   onSessionChange: (next: DevSessionState) => void;
-  firebaseUser: User | null;
   works: ManagedWork[];
   onWorksUpdated: (nextWorks: ManagedWork[]) => void;
-  onRefreshWorks: (includeDrafts: boolean) => Promise<void>;
+  onRefreshWorks: () => Promise<void>;
 }
 
 interface UploadQueueItem {
@@ -178,7 +168,6 @@ export function DeveloperModal({
   onClose,
   session,
   onSessionChange,
-  firebaseUser,
   works,
   onWorksUpdated,
   onRefreshWorks,
@@ -190,10 +179,8 @@ export function DeveloperModal({
   const [authError, setAuthError] = useState<string | null>(null);
   const [lockoutSeconds, setLockoutSeconds] = useState<number>(0);
 
-  const [googleBusy, setGoogleBusy] = useState(false);
   const [managerError, setManagerError] = useState<string | null>(null);
   const [managerSuccess, setManagerSuccess] = useState<string | null>(null);
-  const [seedingBusy, setSeedingBusy] = useState(false);
   const [reorderingBusy, setReorderingBusy] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
 
@@ -208,9 +195,6 @@ export function DeveloperModal({
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const activeUploadIdRef = useRef<string | null>(null);
   const queueEpochRef = useRef<number>(0);
-
-  const isFirebaseAuthorized =
-    Boolean(firebaseUser) && firebaseUser?.email === ADMIN_EMAIL;
 
   const clearUploadQueue = useCallback(() => {
     queueEpochRef.current += 1;
@@ -243,12 +227,12 @@ export function DeveloperModal({
     }
   }, [isOpen, clearUploadQueue]);
 
-  // Automatically fetch admin works list once both cookie session and Google auth are active
+  // Fetch all works (including drafts) once authenticated via httpOnly session
   useEffect(() => {
-    if (isOpen && session.authenticated && isFirebaseAuthorized) {
-      void onRefreshWorks(true);
+    if (isOpen && session.authenticated) {
+      void onRefreshWorks();
     }
-  }, [isOpen, session.authenticated, isFirebaseAuthorized, onRefreshWorks]);
+  }, [isOpen, session.authenticated, onRefreshWorks]);
 
   // Reset to list view when session locks
   useEffect(() => {
@@ -337,6 +321,7 @@ export function DeveloperModal({
         expiresAt: res.expiresAt,
         needsSetup: false,
       });
+      await onRefreshWorks();
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Unable to save secret code.');
     } finally {
@@ -361,6 +346,7 @@ export function DeveloperModal({
         expiresAt: res.expiresAt,
         needsSetup: false,
       });
+      await onRefreshWorks();
     } catch (err) {
       const typed = err as Error & { retryAfterSeconds?: number; needsSetup?: boolean };
       if (typed.needsSetup) {
@@ -379,42 +365,11 @@ export function DeveloperModal({
     setManagerError(null);
     try {
       await logoutDevSession();
-      if (firebaseUser) {
-        await signOutFirebaseUser().catch(() => {});
-      }
       onSessionChange({ ...session, authenticated: false, expiresAt: null });
-      await onRefreshWorks(false);
+      await onRefreshWorks();
       onClose();
     } catch (err) {
       setManagerError(err instanceof Error ? err.message : 'Logout failed.');
-    }
-  };
-
-  const handleConnectGoogle = async () => {
-    setManagerError(null);
-    setGoogleBusy(true);
-    try {
-      await signInDeveloperWithGoogle();
-      await onRefreshWorks(true);
-    } catch (err) {
-      setManagerError(err instanceof Error ? err.message : 'Google sign-in failed.');
-    } finally {
-      setGoogleBusy(false);
-    }
-  };
-
-  const handleSeedStarterWorks = async () => {
-    setManagerError(null);
-    setManagerSuccess(null);
-    setSeedingBusy(true);
-    try {
-      const seeded = await seedStarterWorksOnServer(buildStarterWorksSeed());
-      onWorksUpdated(seeded);
-      setManagerSuccess('Existing portfolio works migrated to database.');
-    } catch (err) {
-      setManagerError(err instanceof Error ? err.message : 'Migration failed.');
-    } finally {
-      setSeedingBusy(false);
     }
   };
 
@@ -571,10 +526,6 @@ export function DeveloperModal({
       setManagerError('Please upload a thumbnail image.');
       return;
     }
-    if (!isFirebaseAuthorized) {
-      setManagerError('Please authorize Google database access above before saving.');
-      return;
-    }
 
     setSavingWork(true);
     try {
@@ -601,6 +552,7 @@ export function DeveloperModal({
       }
       setEditorMode('list');
       setEditingId(null);
+      void onRefreshWorks();
     } catch (err) {
       setManagerError(err instanceof Error ? err.message : 'Failed to save work.');
     } finally {
@@ -609,10 +561,6 @@ export function DeveloperModal({
   };
 
   const handleToggleStatus = async (work: ManagedWork) => {
-    if (!isFirebaseAuthorized) {
-      setManagerError('Please connect your Google admin account first.');
-      return;
-    }
     setManagerError(null);
     setStatusBusyId(work.id);
     const nextStatus: WorkStatus = work.status === 'published' ? 'draft' : 'published';
@@ -622,6 +570,7 @@ export function DeveloperModal({
         status: nextStatus,
       });
       onWorksUpdated(works.map((w) => (w.id === work.id ? updated : w)));
+      void onRefreshWorks();
     } catch (err) {
       setManagerError(err instanceof Error ? err.message : 'Failed to update status.');
     } finally {
@@ -630,10 +579,6 @@ export function DeveloperModal({
   };
 
   const handleReorder = async (index: number, delta: -1 | 1) => {
-    if (!isFirebaseAuthorized) {
-      setManagerError('Please connect your Google admin account first.');
-      return;
-    }
     const target = index + delta;
     if (target < 0 || target >= works.length) return;
     const reordered = [...works];
@@ -647,6 +592,7 @@ export function DeveloperModal({
     setManagerError(null);
     try {
       await reorderWorksOnServer(withOrder.map((w) => w.id));
+      void onRefreshWorks();
     } catch (err) {
       onWorksUpdated(prevWorks);
       setManagerError(err instanceof Error ? err.message : 'Failed to reorder works.');
@@ -657,10 +603,6 @@ export function DeveloperModal({
 
   const handleConfirmDelete = async () => {
     if (!confirmDeleteWork) return;
-    if (!isFirebaseAuthorized) {
-      setManagerError('Please connect your Google admin account first.');
-      return;
-    }
     setDeleteBusy(true);
     setManagerError(null);
     try {
@@ -670,10 +612,11 @@ export function DeveloperModal({
         .map((w, idx) => ({ ...w, sortOrder: idx }));
       onWorksUpdated(remaining);
       if (remaining.length > 0) {
-        void reorderWorksOnServer(remaining.map((w) => w.id)).catch(() => {});
+        await reorderWorksOnServer(remaining.map((w) => w.id)).catch(() => {});
       }
       setConfirmDeleteWork(null);
       setManagerSuccess('Portfolio work deleted.');
+      void onRefreshWorks();
     } catch (err) {
       setManagerError(err instanceof Error ? err.message : 'Failed to delete work.');
     } finally {
@@ -899,7 +842,7 @@ export function DeveloperModal({
         ) : (
           /* Authenticated Developer Workspace */
           <div className="p-5 sm:p-7 overflow-y-auto space-y-5 flex-1">
-            {/* Session & Database Authorization Strip */}
+            {/* Session & Storage Status Strip */}
             <div
               className="p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3"
               style={{
@@ -915,55 +858,34 @@ export function DeveloperModal({
                   </span>
                 </div>
                 <div style={{ color: 'var(--text-secondary)' }}>
-                  {isFirebaseAuthorized
-                    ? `Database authorized (${firebaseUser?.email})`
-                    : `Connect ${ADMIN_EMAIL} to enable database writes`}
+                  {session.firestoreEnabled === false
+                    ? 'Missing FIREBASE_SERVICE_ACCOUNT'
+                    : 'Firestore Admin Connected'}
                   {' · '}
                   {session.cloudinaryEnabled
                     ? 'Cloudinary Signed Direct WebP'
                     : `Cloudinary Missing (${(session.missingCloudinaryEnv || ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']).join(', ')})`}
                 </div>
               </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {!isFirebaseAuthorized && (
-                  <GlowButton
-                    type="button"
-                    disabled={googleBusy}
-                    onClick={handleConnectGoogle}
-                    className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-full type-caption font-bold"
-                    style={{
-                      backgroundColor: 'var(--accent-bg)',
-                      color: 'var(--accent-on-bg)',
-                    }}
-                  >
-                    {googleBusy ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Database className="w-4 h-4" />
-                    )}
-                    <span>Connect Admin Google</span>
-                  </GlowButton>
-                )}
-
-                {isFirebaseAuthorized && works.length === 0 && (
-                  <GlowButton
-                    type="button"
-                    disabled={seedingBusy}
-                    onClick={handleSeedStarterWorks}
-                    className="inline-flex items-center gap-2 px-4 min-h-[40px] rounded-full type-caption font-bold"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--accent-text)',
-                      border: '1px solid var(--accent-border)',
-                    }}
-                  >
-                    {seedingBusy && <Loader2 className="w-4 h-4 animate-spin" />}
-                    <span>Migrate 6 Existing Works</span>
-                  </GlowButton>
-                )}
-              </div>
             </div>
+
+            {session.firestoreEnabled === false && (
+              <div
+                role="alert"
+                className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
+                style={{
+                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid rgba(239, 68, 68, 0.4)',
+                  color: '#fca5a5',
+                }}
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>
+                  {session.firestoreError ||
+                    'FIREBASE_SERVICE_ACCOUNT environment variable is not configured.'}
+                </span>
+              </div>
+            )}
 
             {managerError && (
               <div
@@ -1047,9 +969,8 @@ export function DeveloperModal({
                   </span>
                   <GlowButton
                     type="button"
-                    disabled={!isFirebaseAuthorized}
                     onClick={openAddForm}
-                    className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full type-button disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full type-button"
                     style={{
                       backgroundColor: 'var(--accent-bg)',
                       color: 'var(--accent-on-bg)',
@@ -1074,7 +995,7 @@ export function DeveloperModal({
                     />
                     <p className="type-body font-semibold">No portfolio works in database yet.</p>
                     <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
-                      Click &ldquo;Migrate 6 Existing Works&rdquo; above or &ldquo;Add Work&rdquo; to publish your first entry.
+                      Click &ldquo;Add Work&rdquo; above to publish your first entry.
                     </p>
                   </div>
                 ) : (
@@ -1136,7 +1057,7 @@ export function DeveloperModal({
                         <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                           <button
                             type="button"
-                            disabled={index === 0 || reorderingBusy || !isFirebaseAuthorized}
+                            disabled={index === 0 || reorderingBusy}
                             onClick={() => handleReorder(index, -1)}
                             aria-label={`Move ${work.titleEn} up`}
                             className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-35"
@@ -1149,11 +1070,7 @@ export function DeveloperModal({
                           </button>
                           <button
                             type="button"
-                            disabled={
-                              index === works.length - 1 ||
-                              reorderingBusy ||
-                              !isFirebaseAuthorized
-                            }
+                            disabled={index === works.length - 1 || reorderingBusy}
                             onClick={() => handleReorder(index, 1)}
                             aria-label={`Move ${work.titleEn} down`}
                             className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-35"
@@ -1166,7 +1083,7 @@ export function DeveloperModal({
                           </button>
                           <button
                             type="button"
-                            disabled={statusBusyId === work.id || !isFirebaseAuthorized}
+                            disabled={statusBusyId === work.id}
                             onClick={() => handleToggleStatus(work)}
                             className="px-3 h-9 rounded-xl type-caption font-semibold disabled:opacity-50"
                             style={{
@@ -1183,10 +1100,9 @@ export function DeveloperModal({
                           </button>
                           <button
                             type="button"
-                            disabled={!isFirebaseAuthorized}
                             onClick={() => openEditForm(work)}
                             aria-label={`Edit ${work.titleEn}`}
-                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-40"
+                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center"
                             style={{
                               backgroundColor: 'var(--bg-section-alt)',
                               color: 'var(--accent-text)',
@@ -1197,10 +1113,9 @@ export function DeveloperModal({
                           </button>
                           <button
                             type="button"
-                            disabled={!isFirebaseAuthorized}
                             onClick={() => setConfirmDeleteWork(work)}
                             aria-label={`Delete ${work.titleEn}`}
-                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-40"
+                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center"
                             style={{
                               backgroundColor: 'rgba(239, 68, 68, 0.1)',
                               color: '#fca5a5',
