@@ -1589,6 +1589,32 @@ select {
   animation: services-expand-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+/* ==========================================================================
+   6C. SHARED MODAL & FROSTED NAVBAR BACKDROP
+   ========================================================================== */
+.frosted-overlay {
+  background-color: var(--bg-header);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+.modal-overlay {
+  background-color: var(--bg-header);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  overscroll-behavior: contain;
+}
+
+.modal-panel {
+  max-height: 90vh;
+  max-height: 90dvh;
+}
+
+.modal-scroll-body {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

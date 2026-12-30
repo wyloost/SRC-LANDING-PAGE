@@ -22,6 +22,8 @@ import {
   Mail,
   Send,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   AlertCircle,
   Award,
@@ -54,10 +56,13 @@ import { ServicesSelector } from './components/ServicesSelector';
 import { HeroTypingLine } from './components/HeroTypingLine';
 import { CustomSelect } from './components/CustomSelect';
 import { DeveloperModal } from './components/DeveloperModal';
+import { Modal, registerModalBackgroundRoot } from './components/Modal';
 import { testFirestoreConnection } from './lib/firebase';
 import {
   fetchDevSession,
   fetchWorksFromApi,
+  heartbeatDevSession,
+  sendDevLeaveBeacon,
   workToLocalizedProject,
   type DevSessionState,
   type ManagedWork,
@@ -228,12 +233,14 @@ export default function App() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [devModalOpen, setDevModalOpen] = useState(false);
+  const [isUploadInProgress, setIsUploadInProgress] = useState(false);
   const [devSession, setDevSession] = useState<DevSessionState>({
     authenticated: false,
     expiresAt: null,
     needsSetup: false,
     cloudinaryEnabled: false,
   });
+  const devExpiresAtRef = useRef<number | null>(null);
   const [dbWorks, setDbWorks] = useState<ManagedWork[]>([]);
   const [dbFetchOk, setDbFetchOk] = useState(false);
   const [dbIsAdminView, setDbIsAdminView] = useState(false);
@@ -241,7 +248,24 @@ export default function App() {
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [viewerState, setViewerState] = useState<{
+    title: string;
+    images: string[];
+    index: number;
+  } | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const appShellRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    registerModalBackgroundRoot(appShellRef.current);
+    return () => registerModalBackgroundRoot(null);
+  }, []);
+
+  useEffect(() => {
+    if (!selectedProjectId) {
+      setViewerState(null);
+    }
+  }, [selectedProjectId]);
 
   const publishedDbProjects = dbWorks
     .filter((w) => w.status === 'published')
@@ -271,6 +295,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    devExpiresAtRef.current = devSession.expiresAt;
+  }, [devSession.expiresAt]);
+
+  useEffect(() => {
     if (typeof window === 'undefined') return;
     void testFirestoreConnection();
     void fetchDevSession()
@@ -281,6 +309,153 @@ export default function App() {
   useEffect(() => {
     void refreshWorks();
   }, [devSession.authenticated, refreshWorks]);
+
+  const wasKeepAliveActiveRef = useRef(false);
+
+  // Send leave beacon (expiry -> now + 60s) when leaving the page while authenticated
+  useEffect(() => {
+    if (typeof window === 'undefined' || !devSession.authenticated) return;
+
+    const handlePageHide = () => {
+      sendDevLeaveBeacon();
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [devSession.authenticated]);
+
+  // While panel is open (or uploading), heartbeat every 30s and on visibilitychange (sets expiry -> now + 10 min).
+  // When closed, call leave endpoint (sendBeacon -> now + 60s) and lock cleanly after 1 minute.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !devSession.authenticated) {
+      wasKeepAliveActiveRef.current = false;
+      return;
+    }
+
+    const keepAliveActive = devModalOpen || isUploadInProgress;
+    const justClosed = wasKeepAliveActiveRef.current && !keepAliveActive;
+    wasKeepAliveActiveRef.current = keepAliveActive;
+
+    if (keepAliveActive) {
+      let cancelled = false;
+
+      const sendHeartbeat = async () => {
+        try {
+          const res = await heartbeatDevSession();
+          if (cancelled) return;
+          devExpiresAtRef.current = res.expiresAt;
+          setDevSession((prev) =>
+            prev.authenticated
+              ? { ...prev, authenticated: true, expiresAt: res.expiresAt }
+              : prev
+          );
+        } catch (err) {
+          if (cancelled) return;
+          const status =
+            typeof err === 'object' && err !== null && 'status' in err
+              ? (err as { status?: unknown }).status
+              : undefined;
+          if (status === 401) {
+            devExpiresAtRef.current = null;
+            setDevSession((prev) => ({
+              ...prev,
+              authenticated: false,
+              expiresAt: null,
+            }));
+          }
+        }
+      };
+
+      void sendHeartbeat();
+
+      const intervalId = window.setInterval(() => {
+        void sendHeartbeat();
+      }, 30_000);
+
+      const handleVisibilityChange = () => {
+        if (document.visibilityState === 'visible') {
+          void sendHeartbeat();
+        }
+      };
+      const handlePageShow = (event: PageTransitionEvent) => {
+        if (event.persisted) {
+          void sendHeartbeat();
+        }
+      };
+
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('pageshow', handlePageShow);
+
+      return () => {
+        cancelled = true;
+        window.clearInterval(intervalId);
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+        window.removeEventListener('pageshow', handlePageShow);
+      };
+    }
+
+    let cancelled = false;
+    let timeoutId: number | null = null;
+    const now = Date.now();
+    const targetExpiry = justClosed
+      ? Math.min(devExpiresAtRef.current ?? now + 60_000, now + 60_000)
+      : (devExpiresAtRef.current ?? now + 60_000);
+    devExpiresAtRef.current = targetExpiry;
+
+    const syncClosedExpiry = async () => {
+      try {
+        const latest = await fetchDevSession();
+        if (cancelled) return;
+        devExpiresAtRef.current = latest.expiresAt;
+        setDevSession(latest);
+      } catch {
+        if (cancelled) return;
+        devExpiresAtRef.current = null;
+        setDevSession((prev) => ({
+          ...prev,
+          authenticated: false,
+          expiresAt: null,
+        }));
+      }
+    };
+
+    const scheduleLockCheck = (expiryMs: number) => {
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      const remainingMs = Math.max(0, expiryMs - Date.now());
+      timeoutId = window.setTimeout(() => {
+        void syncClosedExpiry();
+      }, remainingMs + 500);
+    };
+
+    if (justClosed) {
+      sendDevLeaveBeacon();
+    }
+
+    scheduleLockCheck(targetExpiry);
+
+    const handleClosedVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() >= targetExpiry) {
+        void syncClosedExpiry();
+      }
+    };
+    const handleClosedPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        void syncClosedExpiry();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleClosedVisibility);
+    window.addEventListener('pageshow', handleClosedPageShow);
+
+    return () => {
+      cancelled = true;
+      if (timeoutId !== null) window.clearTimeout(timeoutId);
+      document.removeEventListener('visibilitychange', handleClosedVisibility);
+      window.removeEventListener('pageshow', handleClosedPageShow);
+    };
+  }, [devSession.authenticated, devModalOpen, isUploadInProgress]);
 
   const heroFallbackIdxRef = useRef<number>(0);
   const heroParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -443,30 +618,6 @@ export default function App() {
     return () => observer.disconnect();
   }, [route.isNotFound]);
 
-  // Close open modals with Escape key & lock background scroll when open
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (devModalOpen) setDevModalOpen(false);
-      else if (selectedProjectId) setSelectedProjectId(null);
-      else if (mobileMenuOpen) setMobileMenuOpen(false);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [devModalOpen, selectedProjectId, mobileMenuOpen]);
-
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const hasModal = Boolean(selectedProjectId || devModalOpen);
-    const previousOverflow = document.body.style.overflow;
-    if (hasModal) {
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [selectedProjectId, devModalOpen]);
-
   const handleHeroImgError = () => {
     const fallbacks = [
       PORTFOLIO_IMAGES.portraitAsset.fallback,
@@ -585,6 +736,7 @@ export default function App() {
   };
 
   const scrollToSection = (id: string) => {
+    const hadOverlay = mobileMenuOpen || Boolean(selectedProjectId) || Boolean(viewerState);
     setMobileMenuOpen(false);
     setActiveSection(id);
 
@@ -619,9 +771,19 @@ export default function App() {
       }
     }
 
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+    const performScroll = () => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    };
+
+    if (hadOverlay) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(performScroll);
+      });
+    } else {
+      performScroll();
     }
   };
 
@@ -648,7 +810,9 @@ export default function App() {
   };
 
   return (
+    <>
     <div
+      ref={appShellRef}
       className="min-h-screen relative overflow-x-clip theme-surface"
       style={{
         backgroundColor: 'var(--bg-page)',
@@ -678,9 +842,9 @@ export default function App() {
 
       {/* 1. NAVIGATION BAR */}
       <header
-        className="sticky top-0 z-40 backdrop-blur-md theme-surface"
+        data-modal-sticky-header="true"
+        className="sticky top-0 z-40 frosted-overlay theme-surface"
         style={{
-          backgroundColor: 'var(--bg-header)',
           borderBottom: '1px solid var(--border-subtle)',
         }}
       >
@@ -814,95 +978,6 @@ export default function App() {
             </GlowButton>
           </div>
         </div>
-
-        {/* Mobile Navigation Drawer */}
-        {mobileMenuOpen && (
-          <div
-            className="lg:hidden px-4 py-6 shadow-2xl theme-surface"
-            style={{
-              backgroundColor: 'var(--bg-section-alt)',
-              borderBottom: '1px solid var(--border-subtle)',
-            }}
-          >
-            <nav aria-label={t('nav.mainLabel')} className="site-container flex flex-col gap-2">
-              {NAV_ITEMS.map((nav) => {
-                const isActive = !route.isNotFound && activeSection === nav.id;
-                const href = buildLocalizedPath(
-                  locale,
-                  '/',
-                  '',
-                  nav.id === 'hero' ? '' : `#${nav.id}`
-                );
-                return (
-                  <a
-                    key={nav.id}
-                    href={href}
-                    onClick={(e) => {
-                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                      e.preventDefault();
-                      scrollToSection(nav.id);
-                    }}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`nav-link text-left justify-start px-3 min-h-[44px] rounded-lg ${
-                      isActive ? 'is-active' : ''
-                    }`}
-                  >
-                    {t(nav.labelKey)}
-                  </a>
-                );
-              })}
-
-              <div
-                className="pt-4 mt-2 flex flex-col sm:flex-row gap-3"
-                style={{ borderTop: '1px solid var(--border-subtle)' }}
-              >
-                <GlowAnchor
-                  href={profile.whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl type-button"
-                  style={{
-                    backgroundColor: 'var(--accent-bg)',
-                    color: 'var(--accent-on-bg)',
-                  }}
-                >
-                  <span aria-hidden="true" className="whatsapp-icon w-4 h-4 shrink-0" />
-                  <span>{t('nav.chatWhatsApp')}</span>
-                </GlowAnchor>
-
-                <GlowButton
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setDevModalOpen(true);
-                  }}
-                  aria-label={t('dev.openAria')}
-                  className="inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl type-button"
-                  style={
-                    devSession.authenticated
-                      ? {
-                          backgroundColor: 'var(--accent-soft)',
-                          color: 'var(--accent-text)',
-                          border: '1px solid var(--accent-border)',
-                        }
-                      : {
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                          border: '1px solid var(--border-subtle)',
-                        }
-                  }
-                >
-                  {devSession.authenticated ? (
-                    <Unlock className="w-4 h-4 shrink-0" />
-                  ) : (
-                    <Lock className="w-4 h-4 shrink-0" />
-                  )}
-                  <span>{t('dev.navButton')}</span>
-                </GlowButton>
-              </div>
-            </nav>
-          </div>
-        )}
       </header>
 
       <main id="main-content" className={`relative z-10 ${isLangFading ? 'lang-fade-active' : ''}`}>
@@ -2443,32 +2518,156 @@ export default function App() {
           </div>
         </div>
       </footer>
+    </div>
 
-      {/* PROJECT LIGHTBOX MODAL */}
-      {selectedProject && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="project-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSelectedProjectId(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 backdrop-blur-md"
-          style={{ backgroundColor: 'var(--backdrop-scrim)' }}
-        >
+      {/* MOBILE NAVIGATION DRAWER (Shared Modal) */}
+      <Modal
+        isOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        variant="drawer"
+        titleId="mobile-nav-drawer-title"
+        bodyClassName="px-5 py-4 sm:px-6"
+        header={
           <div
-            className="rounded-[28px] w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden theme-surface"
+            className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 theme-surface"
+            style={{ borderBottom: '1px solid var(--border-subtle)' }}
+          >
+            <span
+              id="mobile-nav-drawer-title"
+              className="inline-flex items-center gap-2 type-wordmark"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <img
+                src="/images/brand-logo-icon.webp"
+                alt=""
+                aria-hidden="true"
+                width={24}
+                height={27}
+                decoding="async"
+                className="h-5 w-auto shrink-0 object-contain select-none"
+              />
+              <span>{profile.wordmark.replace('.', '')}</span>
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{
+                  backgroundColor: 'var(--accent-bg)',
+                  boxShadow: '0 0 12px var(--glow-shadow)',
+                }}
+              />
+            </span>
+            <GlowButton
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label={t('nav.closeMenu')}
+              className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <X className="w-5 h-5" />
+            </GlowButton>
+          </div>
+        }
+        footer={
+          <div
+            className="px-5 py-4 sm:px-6 flex flex-col sm:flex-row gap-3 theme-surface"
             style={{
-              backgroundColor: 'var(--bg-page)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--accent-border)',
+              backgroundColor: 'var(--bg-section-alt)',
+              borderTop: '1px solid var(--border-subtle)',
             }}
           >
+            <GlowAnchor
+              href={profile.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl type-button"
+              style={{
+                backgroundColor: 'var(--accent-bg)',
+                color: 'var(--accent-on-bg)',
+              }}
+            >
+              <span aria-hidden="true" className="whatsapp-icon w-4 h-4 shrink-0" />
+              <span>{t('nav.chatWhatsApp')}</span>
+            </GlowAnchor>
+
+            <GlowButton
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setDevModalOpen(true);
+              }}
+              aria-label={t('dev.openAria')}
+              className="inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl type-button"
+              style={
+                devSession.authenticated
+                  ? {
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-text)',
+                      border: '1px solid var(--accent-border)',
+                    }
+                  : {
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--border-subtle)',
+                    }
+              }
+            >
+              {devSession.authenticated ? (
+                <Unlock className="w-4 h-4 shrink-0" />
+              ) : (
+                <Lock className="w-4 h-4 shrink-0" />
+              )}
+              <span>{t('dev.navButton')}</span>
+            </GlowButton>
+          </div>
+        }
+      >
+        <nav aria-label={t('nav.mainLabel')} className="flex flex-col gap-1.5">
+          {NAV_ITEMS.map((nav) => {
+            const isActive = !route.isNotFound && activeSection === nav.id;
+            const href = buildLocalizedPath(
+              locale,
+              '/',
+              '',
+              nav.id === 'hero' ? '' : `#${nav.id}`
+            );
+            return (
+              <a
+                key={nav.id}
+                href={href}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  scrollToSection(nav.id);
+                }}
+                aria-current={isActive ? 'page' : undefined}
+                className={`nav-link text-left justify-start px-3 min-h-[44px] rounded-lg ${
+                  isActive ? 'is-active' : ''
+                }`}
+              >
+                {t(nav.labelKey)}
+              </a>
+            );
+          })}
+        </nav>
+      </Modal>
+
+      {/* WORK DETAIL MODAL (Shared Modal) */}
+      <Modal
+        isOpen={Boolean(selectedProject)}
+        onClose={() => setSelectedProjectId(null)}
+        size="4xl"
+        titleId="project-modal-title"
+        bodyClassName="p-5 sm:p-7 space-y-6"
+        header={
+          selectedProject && (
             <div
-              className="px-5 py-4 sm:px-7 flex items-center justify-between gap-4 shrink-0 theme-surface"
+              className="px-5 py-4 sm:px-7 flex items-center justify-between gap-4 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
-              <div>
+              <div className="min-w-0">
                 <span
                   className="type-label uppercase tabular-nums"
                   style={{ color: 'var(--accent-text)' }}
@@ -2477,7 +2676,7 @@ export default function App() {
                 </span>
                 <h3
                   id="project-modal-title"
-                  className="type-h3 mt-0.5"
+                  className="type-h3 mt-0.5 truncate"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {selectedProject.title}
@@ -2486,7 +2685,7 @@ export default function App() {
               <GlowButton
                 type="button"
                 onClick={() => setSelectedProjectId(null)}
-                className="w-11 h-11 rounded-full inline-flex items-center justify-center"
+                className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
@@ -2497,14 +2696,51 @@ export default function App() {
                 <X className="w-5 h-5" />
               </GlowButton>
             </div>
+          )
+        }
+        footer={
+          selectedProject && (
+            <div
+              className="px-5 py-4 sm:px-7 flex flex-wrap items-center justify-between gap-3 theme-surface"
+              style={{
+                backgroundColor: 'var(--bg-section-alt)',
+                borderTop: '1px solid var(--border-subtle)',
+              }}
+            >
+              <span className="type-caption" style={{ color: 'var(--text-secondary)' }}>
+                {selectedProject.clientPlaceholder ||
+                  `${t(`work.categories.${selectedProject.category}`)} · ${selectedProject.year}`}
+              </span>
+              <GlowButton
+                type="button"
+                onClick={() => {
+                  setSelectedProjectId(null);
+                  scrollToSection('contact');
+                }}
+                className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-xl type-button"
+                style={{
+                  backgroundColor: 'var(--accent-bg)',
+                  color: 'var(--accent-on-bg)',
+                }}
+              >
+                <span>{t('work.modalCta')}</span>
+                <ArrowRight className="w-4 h-4" />
+              </GlowButton>
+            </div>
+          )
+        }
+      >
+        {selectedProject && (() => {
+          const galleryImages =
+            selectedProject.images && selectedProject.images.length > 0
+              ? selectedProject.images
+              : [selectedProject.image];
 
-            <div className="p-5 sm:p-7 overflow-y-auto space-y-6">
-              {/* Full-width portfolio images */}
+          return (
+            <>
+              {/* Full-width portfolio images (click/tap opens stacked Image Viewer) */}
               <div className="space-y-4">
-                {(selectedProject.images && selectedProject.images.length > 0
-                  ? selectedProject.images
-                  : [selectedProject.image]
-                ).map((imgSrc, imgIdx) => {
+                {galleryImages.map((imgSrc, imgIdx) => {
                   const isPrimaryBundled =
                     imgSrc === selectedProject.imageAsset.fallback &&
                     Boolean(
@@ -2512,9 +2748,18 @@ export default function App() {
                         selectedProject.imageAsset.webpSrcSet
                     );
                   return (
-                    <div
+                    <button
                       key={`${imgSrc}-${imgIdx}`}
-                      className="rounded-2xl overflow-hidden w-full"
+                      type="button"
+                      onClick={() =>
+                        setViewerState({
+                          title: selectedProject.title,
+                          images: galleryImages,
+                          index: imgIdx,
+                        })
+                      }
+                      aria-label={`${selectedProject.title} — ${imgIdx + 1}`}
+                      className="block rounded-2xl overflow-hidden w-full text-left cursor-zoom-in"
                       style={{
                         backgroundColor: 'var(--bg-section-alt)',
                         border: '1px solid var(--border-subtle)',
@@ -2541,7 +2786,7 @@ export default function App() {
                           className="w-full h-auto block object-cover"
                         />
                       )}
-                    </div>
+                    </button>
                   );
                 })}
               </div>
@@ -2590,38 +2835,140 @@ export default function App() {
                   </div>
                 </div>
               )}
-            </div>
+            </>
+          );
+        })()}
+      </Modal>
 
+      {/* IMAGE VIEWER MODAL (Stacked over Work Detail via Shared Modal) */}
+      <Modal
+        isOpen={Boolean(viewerState)}
+        onClose={() => setViewerState(null)}
+        size="5xl"
+        titleId="image-viewer-title"
+        bodyClassName="p-4 sm:p-6 flex items-center justify-center"
+        header={
+          viewerState && (
             <div
-              className="px-5 py-4 sm:px-7 flex flex-wrap items-center justify-between gap-3 shrink-0 theme-surface"
+              className="px-5 py-4 sm:px-7 flex items-center justify-between gap-4 theme-surface"
+              style={{ borderBottom: '1px solid var(--border-subtle)' }}
+            >
+              <div className="min-w-0">
+                <span
+                  className="type-label uppercase tabular-nums"
+                  style={{ color: 'var(--accent-text)' }}
+                >
+                  {viewerState.index + 1} / {viewerState.images.length}
+                </span>
+                <h3
+                  id="image-viewer-title"
+                  className="type-h4 mt-0.5 truncate"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {viewerState.title}
+                </h3>
+              </div>
+              <GlowButton
+                type="button"
+                onClick={() => setViewerState(null)}
+                aria-label={t('work.modalCloseAria')}
+                className="w-11 h-11 rounded-full inline-flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <X className="w-5 h-5" />
+              </GlowButton>
+            </div>
+          )
+        }
+        footer={
+          viewerState && (
+            <div
+              className="px-5 py-3.5 sm:px-7 flex items-center justify-between gap-3 theme-surface"
               style={{
                 backgroundColor: 'var(--bg-section-alt)',
                 borderTop: '1px solid var(--border-subtle)',
               }}
             >
-              <span className="type-caption" style={{ color: 'var(--text-secondary)' }}>
-                {selectedProject.clientPlaceholder ||
-                  `${t(`work.categories.${selectedProject.category}`)} · ${selectedProject.year}`}
-              </span>
+              <div className="flex items-center gap-2">
+                {viewerState.images.length > 1 && (
+                  <>
+                    <GlowButton
+                      type="button"
+                      onClick={() =>
+                        setViewerState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                index:
+                                  (prev.index - 1 + prev.images.length) % prev.images.length,
+                              }
+                            : null
+                        )
+                      }
+                      aria-label="Previous image"
+                      className="w-11 h-11 rounded-xl inline-flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </GlowButton>
+                    <GlowButton
+                      type="button"
+                      onClick={() =>
+                        setViewerState((prev) =>
+                          prev
+                            ? {
+                                ...prev,
+                                index: (prev.index + 1) % prev.images.length,
+                              }
+                            : null
+                        )
+                      }
+                      aria-label="Next image"
+                      className="w-11 h-11 rounded-xl inline-flex items-center justify-center"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </GlowButton>
+                  </>
+                )}
+              </div>
               <GlowButton
                 type="button"
-                onClick={() => {
-                  setSelectedProjectId(null);
-                  scrollToSection('contact');
-                }}
-                className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-xl type-button"
+                onClick={() => setViewerState(null)}
+                className="px-5 min-h-[44px] rounded-xl type-button"
                 style={{
-                  backgroundColor: 'var(--accent-bg)',
-                  color: 'var(--accent-on-bg)',
+                  backgroundColor: 'var(--bg-surface)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-subtle)',
                 }}
               >
-                <span>{t('work.modalCta')}</span>
-                <ArrowRight className="w-4 h-4" />
+                {t('work.modalCloseAria')}
               </GlowButton>
             </div>
-          </div>
-        </div>
-      )}
+          )
+        }
+      >
+        {viewerState && (
+          <img
+            src={viewerState.images[viewerState.index]}
+            alt={`${viewerState.title} — ${viewerState.index + 1}`}
+            referrerPolicy="no-referrer"
+            className="max-h-[calc(90dvh-180px)] w-auto max-w-full mx-auto object-contain rounded-2xl block"
+          />
+        )}
+      </Modal>
 
       {/* DEVELOPER MODE MODAL */}
       <DeveloperModal
@@ -2632,8 +2979,8 @@ export default function App() {
         works={dbWorks}
         onWorksUpdated={setDbWorks}
         onRefreshWorks={refreshWorks}
+        onUploadActivityChange={setIsUploadInProgress}
       />
-
-    </div>
+    </>
   );
 }

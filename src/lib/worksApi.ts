@@ -199,6 +199,35 @@ export async function logoutDevSession(): Promise<void> {
   await apiJson('/api/dev/logout', { method: 'POST' });
 }
 
+export async function heartbeatDevSession(): Promise<{
+  authenticated: boolean;
+  expiresAt: number;
+}> {
+  return apiJson('/api/dev/heartbeat', { method: 'POST' });
+}
+
+export function sendDevLeaveBeacon(): void {
+  if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+    const queued = navigator.sendBeacon(
+      '/api/dev/leave',
+      new Blob(['{}'], { type: 'application/json' })
+    );
+    if (queued) return;
+  }
+  if (typeof fetch === 'function') {
+    void fetch('/api/dev/leave', {
+      method: 'POST',
+      credentials: 'include',
+      keepalive: true,
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    }).catch(() => {});
+  }
+}
+
 export async function fetchWorksFromApi(): Promise<{
   works: ManagedWork[];
   adminView: boolean;

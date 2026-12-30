@@ -35,6 +35,7 @@ import {
   type WorkStatus,
 } from '../lib/worksApi';
 import { GlowButton } from './GlowCard';
+import { Modal } from './Modal';
 
 interface DeveloperModalProps {
   isOpen: boolean;
@@ -44,6 +45,7 @@ interface DeveloperModalProps {
   works: ManagedWork[];
   onWorksUpdated: (nextWorks: ManagedWork[]) => void;
   onRefreshWorks: () => Promise<void>;
+  onUploadActivityChange?: (uploading: boolean) => void;
 }
 
 interface UploadQueueItem {
@@ -171,6 +173,7 @@ export function DeveloperModal({
   works,
   onWorksUpdated,
   onRefreshWorks,
+  onUploadActivityChange,
 }: DeveloperModalProps) {
   const [codeInput, setCodeInput] = useState('');
   const [confirmCodeInput, setConfirmCodeInput] = useState('');
@@ -191,10 +194,14 @@ export function DeveloperModal({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<ManagedWorkInput>(EMPTY_FORM);
   const [savingWork, setSavingWork] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
 
   const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
   const activeUploadIdRef = useRef<string | null>(null);
   const queueEpochRef = useRef<number>(0);
+  const initialFormSnapshotRef = useRef<string>(JSON.stringify(EMPTY_FORM));
+  const wasAuthenticatedRef = useRef<boolean>(session.authenticated);
+  const explicitLogoutRef = useRef<boolean>(false);
 
   const clearUploadQueue = useCallback(() => {
     queueEpochRef.current += 1;
@@ -207,6 +214,34 @@ export function DeveloperModal({
     });
   }, []);
 
+  // Notify parent when files are queued/uploading so session never expires mid-upload
+  const hasActiveUpload = uploadQueue.some(
+    (item) => item.status === 'uploading' || item.status === 'queued'
+  );
+  useEffect(() => {
+    onUploadActivityChange?.(hasActiveUpload);
+  }, [hasActiveUpload, onUploadActivityChange]);
+
+  const handlePossibleSessionExpiry = useCallback(
+    (err: unknown): boolean => {
+      const status =
+        typeof err === 'object' && err !== null && 'status' in err
+          ? (err as { status?: unknown }).status
+          : undefined;
+      if (status === 401) {
+        setAuthError('Session expired. Enter your secret code to continue.');
+        onSessionChange({
+          ...session,
+          authenticated: false,
+          expiresAt: null,
+        });
+        return true;
+      }
+      return false;
+    },
+    [onSessionChange, session]
+  );
+
   // Countdown timer for 15-minute lockout feedback
   useEffect(() => {
     if (lockoutSeconds <= 0) return;
@@ -216,16 +251,41 @@ export function DeveloperModal({
     return () => window.clearInterval(id);
   }, [lockoutSeconds]);
 
-  // Clear transient alerts and revoke pending preview URLs on modal toggle
+  const hasUnsavedFormChanges =
+    session.authenticated &&
+    editorMode === 'form' &&
+    JSON.stringify(form) !== initialFormSnapshotRef.current;
+
+  const handleRequestClose = useCallback(() => {
+    if (session.authenticated && (hasUnsavedFormChanges || hasActiveUpload)) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onClose();
+  }, [session.authenticated, hasUnsavedFormChanges, hasActiveUpload, onClose]);
+
+  const handleDiscardAndClose = useCallback(() => {
+    setConfirmDiscardOpen(false);
+    clearUploadQueue();
+    setEditorMode('list');
+    setEditingId(null);
+    setForm(EMPTY_FORM);
+    initialFormSnapshotRef.current = JSON.stringify(EMPTY_FORM);
+    onClose();
+  }, [clearUploadQueue, onClose]);
+
+  // Clear transient modal banners when closing, while preserving any unsaved work form
   useEffect(() => {
     if (!isOpen) {
-      setAuthError(null);
       setManagerError(null);
       setManagerSuccess(null);
       setConfirmDeleteWork(null);
-      clearUploadQueue();
+      setConfirmDiscardOpen(false);
+      if (!hasActiveUpload) {
+        clearUploadQueue();
+      }
     }
-  }, [isOpen, clearUploadQueue]);
+  }, [isOpen, hasActiveUpload, clearUploadQueue]);
 
   // Fetch all works (including drafts) once authenticated via httpOnly session
   useEffect(() => {
@@ -234,15 +294,21 @@ export function DeveloperModal({
     }
   }, [isOpen, session.authenticated, onRefreshWorks]);
 
-  // Reset to list view when session locks
+  // Preserve unsaved form on automatic expiry; only show expiry prompt notice when locked unexpectedly
   useEffect(() => {
-    if (!session.authenticated) {
-      setEditorMode('list');
-      setEditingId(null);
+    if (wasAuthenticatedRef.current && !session.authenticated) {
       setConfirmDeleteWork(null);
-      clearUploadQueue();
+      setConfirmDiscardOpen(false);
+      if (!explicitLogoutRef.current) {
+        setAuthError('Session expired. Enter your secret code to continue.');
+      }
+      explicitLogoutRef.current = false;
+    } else if (!wasAuthenticatedRef.current && session.authenticated) {
+      explicitLogoutRef.current = false;
+      setAuthError(null);
     }
-  }, [session.authenticated, clearUploadQueue]);
+    wasAuthenticatedRef.current = session.authenticated;
+  }, [session.authenticated]);
 
   // Sequential one-by-one Cloudinary upload worker (never runs concurrent uploads)
   useEffect(() => {
@@ -291,13 +357,14 @@ export function DeveloperModal({
               : q
           )
         );
+        handlePossibleSessionExpiry(err);
       } finally {
         if (activeUploadIdRef.current === nextItem.id) {
           activeUploadIdRef.current = null;
         }
       }
     })();
-  }, [uploadQueue]);
+  }, [uploadQueue, handlePossibleSessionExpiry]);
 
   const handleSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -363,12 +430,23 @@ export function DeveloperModal({
 
   const handleLogout = async () => {
     setManagerError(null);
+    explicitLogoutRef.current = true;
     try {
       await logoutDevSession();
+      setConfirmDiscardOpen(false);
+      setEditorMode('list');
+      setEditingId(null);
+      setForm(EMPTY_FORM);
+      initialFormSnapshotRef.current = JSON.stringify(EMPTY_FORM);
+      setConfirmDeleteWork(null);
+      clearUploadQueue();
+      setAuthError(null);
+      setManagerSuccess(null);
       onSessionChange({ ...session, authenticated: false, expiresAt: null });
       await onRefreshWorks();
       onClose();
     } catch (err) {
+      explicitLogoutRef.current = false;
       setManagerError(err instanceof Error ? err.message : 'Logout failed.');
     }
   };
@@ -377,10 +455,12 @@ export function DeveloperModal({
     setManagerError(null);
     setManagerSuccess(null);
     setEditingId(null);
-    setForm({
+    const nextForm: ManagedWorkInput = {
       ...EMPTY_FORM,
       sortOrder: works.length,
-    });
+    };
+    initialFormSnapshotRef.current = JSON.stringify(nextForm);
+    setForm(nextForm);
     clearUploadQueue();
     setEditorMode('form');
   };
@@ -389,7 +469,7 @@ export function DeveloperModal({
     setManagerError(null);
     setManagerSuccess(null);
     setEditingId(work.id);
-    setForm({
+    const nextForm: ManagedWorkInput = {
       id: work.id,
       titleEn: work.titleEn,
       titleId: work.titleId,
@@ -407,7 +487,9 @@ export function DeveloperModal({
       clientPlaceholderId: work.clientPlaceholderId,
       status: work.status,
       sortOrder: work.sortOrder,
-    });
+    };
+    initialFormSnapshotRef.current = JSON.stringify(nextForm);
+    setForm(nextForm);
     clearUploadQueue();
     setEditorMode('form');
   };
@@ -552,9 +634,13 @@ export function DeveloperModal({
       }
       setEditorMode('list');
       setEditingId(null);
+      setForm(EMPTY_FORM);
+      initialFormSnapshotRef.current = JSON.stringify(EMPTY_FORM);
       void onRefreshWorks();
     } catch (err) {
-      setManagerError(err instanceof Error ? err.message : 'Failed to save work.');
+      if (!handlePossibleSessionExpiry(err)) {
+        setManagerError(err instanceof Error ? err.message : 'Failed to save work.');
+      }
     } finally {
       setSavingWork(false);
     }
@@ -572,7 +658,9 @@ export function DeveloperModal({
       onWorksUpdated(works.map((w) => (w.id === work.id ? updated : w)));
       void onRefreshWorks();
     } catch (err) {
-      setManagerError(err instanceof Error ? err.message : 'Failed to update status.');
+      if (!handlePossibleSessionExpiry(err)) {
+        setManagerError(err instanceof Error ? err.message : 'Failed to update status.');
+      }
     } finally {
       setStatusBusyId(null);
     }
@@ -595,7 +683,9 @@ export function DeveloperModal({
       void onRefreshWorks();
     } catch (err) {
       onWorksUpdated(prevWorks);
-      setManagerError(err instanceof Error ? err.message : 'Failed to reorder works.');
+      if (!handlePossibleSessionExpiry(err)) {
+        setManagerError(err instanceof Error ? err.message : 'Failed to reorder works.');
+      }
     } finally {
       setReorderingBusy(false);
     }
@@ -618,120 +708,202 @@ export function DeveloperModal({
       setManagerSuccess('Portfolio work deleted.');
       void onRefreshWorks();
     } catch (err) {
-      setManagerError(err instanceof Error ? err.message : 'Failed to delete work.');
+      if (!handlePossibleSessionExpiry(err)) {
+        setManagerError(err instanceof Error ? err.message : 'Failed to delete work.');
+      }
     } finally {
       setDeleteBusy(false);
     }
   };
 
-  if (!isOpen) return null;
-
-  const expiresLabel = session.expiresAt
-    ? new Date(session.expiresAt).toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : null;
-
-  return (
+  const modalFooter = !session.authenticated ? (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="dev-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+      className="px-5 py-4 sm:px-7 theme-surface"
+      style={{
+        backgroundColor: 'var(--bg-section-alt)',
+        borderTop: '1px solid var(--border-subtle)',
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 backdrop-blur-md"
-      style={{ backgroundColor: 'var(--backdrop-scrim)' }}
     >
-      <div
-        className={`rounded-[28px] w-full ${
-          session.authenticated ? 'max-w-4xl max-h-[92vh]' : 'max-w-md'
-        } flex flex-col shadow-2xl overflow-hidden theme-surface`}
+      <GlowButton
+        type="submit"
+        form="dev-auth-form"
+        disabled={authLoading || lockoutSeconds > 0}
+        className="w-full min-h-[48px] rounded-full type-button inline-flex items-center justify-center gap-2 disabled:opacity-60"
         style={{
-          backgroundColor: 'var(--bg-page)',
-          color: 'var(--text-primary)',
-          border: '1px solid var(--accent-border)',
+          backgroundColor: 'var(--accent-bg)',
+          color: 'var(--accent-on-bg)',
         }}
       >
-        {/* Modal Header */}
-        <div
-          className="px-5 py-4 sm:px-7 flex items-center justify-between gap-3 shrink-0"
-          style={{ borderBottom: '1px solid var(--border-subtle)' }}
+        {authLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+        <span>{session.needsSetup ? 'Save & Unlock' : 'Unlock Developer Mode'}</span>
+      </GlowButton>
+    </div>
+  ) : editorMode === 'list' ? (
+    <div
+      className="px-5 py-4 sm:px-7 flex flex-wrap items-center justify-between gap-3 theme-surface"
+      style={{
+        backgroundColor: 'var(--bg-section-alt)',
+        borderTop: '1px solid var(--border-subtle)',
+      }}
+    >
+      <span className="type-caption" style={{ color: 'var(--text-secondary)' }}>
+        {works.length} {works.length === 1 ? 'work' : 'works'} in database
+        {reorderingBusy ? ' · saving order…' : ''}
+      </span>
+      <GlowButton
+        type="button"
+        onClick={openAddForm}
+        className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full type-button"
+        style={{
+          backgroundColor: 'var(--accent-bg)',
+          color: 'var(--accent-on-bg)',
+        }}
+      >
+        <Plus className="w-4 h-4" />
+        <span>Add Work</span>
+      </GlowButton>
+    </div>
+  ) : (
+    <div
+      className="px-5 py-4 sm:px-7 flex flex-wrap items-center justify-between gap-3 theme-surface"
+      style={{
+        backgroundColor: 'var(--bg-section-alt)',
+        borderTop: '1px solid var(--border-subtle)',
+      }}
+    >
+      <span className="type-caption" style={{ color: 'var(--text-secondary)' }}>
+        {uploadQueue.length > 0
+          ? uploadQueue.some((q) => q.status === 'error')
+            ? 'Retry or remove failed uploads before saving.'
+            : 'Uploading images sequentially — save unlocks when complete.'
+          : ''}
+      </span>
+      <div className="flex items-center gap-3 ml-auto">
+        <button
+          type="button"
+          disabled={savingWork}
+          onClick={() => {
+            clearUploadQueue();
+            setEditorMode('list');
+            setEditingId(null);
+            setForm(EMPTY_FORM);
+            initialFormSnapshotRef.current = JSON.stringify(EMPTY_FORM);
+          }}
+          className="px-5 min-h-[44px] rounded-full type-button"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-subtle)',
+          }}
         >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'var(--accent-soft)',
-                color: 'var(--accent-text)',
-                border: '1px solid var(--accent-border)',
-              }}
-            >
-              <Lock className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div
-                className="type-label uppercase tracking-[0.1em]"
-                style={{ color: 'var(--accent-text)' }}
-              >
-                {session.authenticated ? 'Developer Mode Active' : 'Restricted Access'}
-              </div>
-              <h3
-                id="dev-modal-title"
-                className="type-h4 truncate"
-                style={{ color: 'var(--text-primary)' }}
-              >
-                {session.authenticated
-                  ? editorMode === 'form'
-                    ? editingId
-                      ? 'Edit Portfolio Work'
-                      : 'Add Portfolio Work'
-                    : 'Manage Portfolio Works'
-                  : session.needsSetup
-                    ? 'Set Developer Secret Code'
-                    : 'Enter Secret Code'}
-              </h3>
-            </div>
-          </div>
+          Cancel
+        </button>
+        <GlowButton
+          type="submit"
+          form="dev-work-form"
+          disabled={savingWork || uploadQueue.length > 0 || !form.thumbnail.trim()}
+          className="px-6 min-h-[44px] rounded-full type-button inline-flex items-center gap-2 disabled:opacity-60"
+          style={{
+            backgroundColor: 'var(--accent-bg)',
+            color: 'var(--accent-on-bg)',
+          }}
+        >
+          {savingWork && <Loader2 className="w-4 h-4 animate-spin" />}
+          <span>{editingId ? 'Save Changes' : 'Create Work'}</span>
+        </GlowButton>
+      </div>
+    </div>
+  );
 
-          <div className="flex items-center gap-2 shrink-0">
-            {session.authenticated && (
+  return (
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={handleRequestClose}
+        size={session.authenticated ? '4xl' : 'md'}
+        titleId="dev-modal-title"
+        bodyClassName="p-5 sm:p-7 space-y-5"
+        header={
+          <div
+            className="px-5 py-4 sm:px-7 flex items-center justify-between gap-3 theme-surface"
+            style={{ borderBottom: '1px solid var(--border-subtle)' }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  color: 'var(--accent-text)',
+                  border: '1px solid var(--accent-border)',
+                }}
+              >
+                <Lock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div
+                  className="type-label uppercase tracking-[0.1em]"
+                  style={{ color: 'var(--accent-text)' }}
+                >
+                  {session.authenticated ? 'Developer Mode Active' : 'Restricted Access'}
+                </div>
+                <h3
+                  id="dev-modal-title"
+                  className="type-h4 truncate"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  {session.authenticated
+                    ? editorMode === 'form'
+                      ? editingId
+                        ? 'Edit Portfolio Work'
+                        : 'Add Portfolio Work'
+                      : 'Manage Portfolio Works'
+                    : session.needsSetup
+                      ? 'Set Developer Secret Code'
+                      : 'Enter Secret Code'}
+                </h3>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {session.authenticated && (
+                <GlowButton
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full type-caption font-semibold"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Logout</span>
+                </GlowButton>
+              )}
               <GlowButton
                 type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full type-caption font-semibold"
+                onClick={handleRequestClose}
+                aria-label="Close developer dialog"
+                className="w-10 h-10 rounded-full inline-flex items-center justify-center"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   color: 'var(--text-primary)',
                   border: '1px solid var(--border-subtle)',
                 }}
               >
-                <LogOut className="w-4 h-4" />
-                <span>Logout</span>
+                <X className="w-5 h-5" />
               </GlowButton>
-            )}
-            <GlowButton
-              type="button"
-              onClick={onClose}
-              aria-label="Close developer dialog"
-              className="w-10 h-10 rounded-full inline-flex items-center justify-center"
-              style={{
-                backgroundColor: 'var(--bg-surface)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <X className="w-5 h-5" />
-            </GlowButton>
+            </div>
           </div>
-        </div>
-
+        }
+        footer={modalFooter}
+      >
         {/* Unauthenticated: Secret Code Prompt or First-Run Setup */}
         {!session.authenticated ? (
           <form
+            id="dev-auth-form"
             onSubmit={session.needsSetup ? handleSetupSubmit : handleLoginSubmit}
-            className="p-5 sm:p-7 space-y-5"
+            className="space-y-5"
           >
             <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
               {session.needsSetup
@@ -775,7 +947,7 @@ export function DeveloperModal({
                   id="dev-secret-input"
                   type={showCode ? 'text' : 'password'}
                   autoComplete="current-password"
-                  autoFocus
+                  data-autofocus="true"
                   value={codeInput}
                   disabled={authLoading || lockoutSeconds > 0}
                   onChange={(e) => setCodeInput(e.target.value)}
@@ -825,23 +997,10 @@ export function DeveloperModal({
                 />
               </div>
             )}
-
-            <GlowButton
-              type="submit"
-              disabled={authLoading || lockoutSeconds > 0}
-              className="w-full min-h-[48px] rounded-full type-button inline-flex items-center justify-center gap-2 disabled:opacity-60"
-              style={{
-                backgroundColor: 'var(--accent-bg)',
-                color: 'var(--accent-on-bg)',
-              }}
-            >
-              {authLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              <span>{session.needsSetup ? 'Save & Unlock' : 'Unlock Developer Mode'}</span>
-            </GlowButton>
           </form>
         ) : (
           /* Authenticated Developer Workspace */
-          <div className="p-5 sm:p-7 overflow-y-auto space-y-5 flex-1">
+          <div className="space-y-5">
             {/* Session & Storage Status Strip */}
             <div
               className="p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3"
@@ -853,9 +1012,7 @@ export function DeveloperModal({
               <div className="space-y-0.5 type-caption">
                 <div className="flex items-center gap-2 font-semibold" style={{ color: 'var(--text-primary)' }}>
                   <ShieldCheck className="w-4 h-4" style={{ color: 'var(--accent-text)' }} />
-                  <span>
-                    httpOnly Session{expiresLabel ? ` · expires ${expiresLabel}` : ''}
-                  </span>
+                  <span>Unlocked</span>
                 </div>
                 <div style={{ color: 'var(--text-secondary)' }}>
                   {session.firestoreEnabled === false
@@ -917,70 +1074,8 @@ export function DeveloperModal({
               </div>
             )}
 
-            {/* Delete Confirmation Prompt */}
-            {confirmDeleteWork && (
-              <div
-                className="p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                style={{
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.45)',
-                }}
-              >
-                <div className="type-caption" style={{ color: 'var(--text-primary)' }}>
-                  Delete <strong>{confirmDeleteWork.titleEn}</strong>? This permanently removes it from the portfolio database.
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    disabled={deleteBusy}
-                    onClick={() => setConfirmDeleteWork(null)}
-                    className="px-4 min-h-[40px] rounded-full type-caption font-semibold"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={deleteBusy}
-                    onClick={handleConfirmDelete}
-                    className="px-4 min-h-[40px] rounded-full type-caption font-bold inline-flex items-center gap-1.5"
-                    style={{
-                      backgroundColor: '#dc2626',
-                      color: '#ffffff',
-                    }}
-                  >
-                    {deleteBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    <span>Confirm Delete</span>
-                  </button>
-                </div>
-              </div>
-            )}
-
             {editorMode === 'list' ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="type-caption" style={{ color: 'var(--text-secondary)' }}>
-                    {works.length} {works.length === 1 ? 'work' : 'works'} in database
-                    {reorderingBusy ? ' · saving order…' : ''}
-                  </span>
-                  <GlowButton
-                    type="button"
-                    onClick={openAddForm}
-                    className="inline-flex items-center gap-2 px-5 min-h-[44px] rounded-full type-button"
-                    style={{
-                      backgroundColor: 'var(--accent-bg)',
-                      color: 'var(--accent-on-bg)',
-                    }}
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Add Work</span>
-                  </GlowButton>
-                </div>
-
                 {works.length === 0 ? (
                   <div
                     className="p-8 rounded-2xl text-center space-y-2"
@@ -995,7 +1090,7 @@ export function DeveloperModal({
                     />
                     <p className="type-body font-semibold">No portfolio works in database yet.</p>
                     <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
-                      Click &ldquo;Add Work&rdquo; above to publish your first entry.
+                      Click &ldquo;Add Work&rdquo; below to publish your first entry.
                     </p>
                   </div>
                 ) : (
@@ -1132,7 +1227,7 @@ export function DeveloperModal({
               </div>
             ) : (
               /* Add / Edit Form */
-              <form onSubmit={handleSaveWork} className="space-y-5">
+              <form id="dev-work-form" onSubmit={handleSaveWork} className="space-y-5">
                 <button
                   type="button"
                   onClick={() => setEditorMode('list')}
@@ -1528,49 +1623,172 @@ export function DeveloperModal({
                   )}
                 </div>
 
-                {uploadQueue.length > 0 && (
-                  <p className="type-caption text-right" style={{ color: 'var(--text-secondary)' }}>
-                    {uploadQueue.some((q) => q.status === 'error')
-                      ? 'Retry or remove failed uploads before saving.'
-                      : 'Uploading images sequentially — save unlocks when complete.'}
-                  </p>
-                )}
-
-                <div className="pt-2 flex items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    disabled={savingWork}
-                    onClick={() => {
-                      clearUploadQueue();
-                      setEditorMode('list');
-                    }}
-                    className="px-5 min-h-[44px] rounded-full type-button"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <GlowButton
-                    type="submit"
-                    disabled={savingWork || uploadQueue.length > 0 || !form.thumbnail.trim()}
-                    className="px-6 min-h-[44px] rounded-full type-button inline-flex items-center gap-2 disabled:opacity-60"
-                    style={{
-                      backgroundColor: 'var(--accent-bg)',
-                      color: 'var(--accent-on-bg)',
-                    }}
-                  >
-                    {savingWork && <Loader2 className="w-4 h-4 animate-spin" />}
-                    <span>{editingId ? 'Save Changes' : 'Create Work'}</span>
-                  </GlowButton>
-                </div>
               </form>
             )}
           </div>
         )}
-      </div>
-    </div>
+      </Modal>
+
+      {/* DELETE CONFIRMATION MODAL (Stacked via Shared Modal) */}
+      <Modal
+        isOpen={isOpen && Boolean(confirmDeleteWork)}
+        onClose={() => {
+          if (!deleteBusy) setConfirmDeleteWork(null);
+        }}
+        size="sm"
+        role="alertdialog"
+        titleId="dev-delete-confirm-title"
+        bodyClassName="p-5 sm:p-6"
+        header={
+          <div
+            className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 theme-surface"
+            style={{ borderBottom: '1px solid var(--border-subtle)' }}
+          >
+            <h3
+              id="dev-delete-confirm-title"
+              className="type-h4 truncate"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              Delete Portfolio Work
+            </h3>
+            <GlowButton
+              type="button"
+              disabled={deleteBusy}
+              onClick={() => setConfirmDeleteWork(null)}
+              aria-label="Close delete confirmation"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <X className="w-4 h-4" />
+            </GlowButton>
+          </div>
+        }
+        footer={
+          <div
+            className="px-5 py-4 sm:px-6 flex items-center justify-end gap-2.5 theme-surface"
+            style={{
+              backgroundColor: 'var(--bg-section-alt)',
+              borderTop: '1px solid var(--border-subtle)',
+            }}
+          >
+            <button
+              type="button"
+              data-autofocus="true"
+              disabled={deleteBusy}
+              onClick={() => setConfirmDeleteWork(null)}
+              className="px-4 min-h-[44px] rounded-full type-caption font-semibold"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={deleteBusy}
+              onClick={handleConfirmDelete}
+              className="px-4 min-h-[44px] rounded-full type-caption font-bold inline-flex items-center gap-1.5"
+              style={{
+                backgroundColor: '#dc2626',
+                color: '#ffffff',
+              }}
+            >
+              {deleteBusy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>Confirm Delete</span>
+            </button>
+          </div>
+        }
+      >
+        {confirmDeleteWork && (
+          <p className="type-body" style={{ color: 'var(--text-secondary)' }}>
+            Delete <strong style={{ color: 'var(--text-primary)' }}>{confirmDeleteWork.titleEn}</strong>?
+            This permanently removes it from the portfolio database.
+          </p>
+        )}
+      </Modal>
+
+      {/* UNSAVED CHANGES / ACTIVE UPLOAD CONFIRMATION MODAL (Stacked via Shared Modal) */}
+      <Modal
+        isOpen={isOpen && confirmDiscardOpen}
+        onClose={() => setConfirmDiscardOpen(false)}
+        size="sm"
+        role="alertdialog"
+        titleId="dev-discard-confirm-title"
+        bodyClassName="p-5 sm:p-6"
+        header={
+          <div
+            className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 theme-surface"
+            style={{ borderBottom: '1px solid var(--border-subtle)' }}
+          >
+            <h3
+              id="dev-discard-confirm-title"
+              className="type-h4 truncate"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              {hasActiveUpload ? 'Upload in progress' : 'Discard unsaved changes?'}
+            </h3>
+            <GlowButton
+              type="button"
+              onClick={() => setConfirmDiscardOpen(false)}
+              aria-label="Keep editing"
+              className="w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <X className="w-4 h-4" />
+            </GlowButton>
+          </div>
+        }
+        footer={
+          <div
+            className="px-5 py-4 sm:px-6 flex items-center justify-end gap-2.5 theme-surface"
+            style={{
+              backgroundColor: 'var(--bg-section-alt)',
+              borderTop: '1px solid var(--border-subtle)',
+            }}
+          >
+            <button
+              type="button"
+              data-autofocus="true"
+              onClick={() => setConfirmDiscardOpen(false)}
+              className="px-4 min-h-[44px] rounded-full type-caption font-semibold"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              Keep Editing
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardAndClose}
+              className="px-4 min-h-[44px] rounded-full type-caption font-bold"
+              style={{
+                backgroundColor: '#dc2626',
+                color: '#ffffff',
+              }}
+            >
+              {hasActiveUpload ? 'Cancel Upload & Close' : 'Discard & Close'}
+            </button>
+          </div>
+        }
+      >
+        <p className="type-body" style={{ color: 'var(--text-secondary)' }}>
+          {hasActiveUpload
+            ? 'An image upload is still running. Closing now will cancel the active upload.'
+            : 'You have unsaved changes in this work form. Closing now will discard them.'}
+        </p>
+      </Modal>
+    </>
   );
 }

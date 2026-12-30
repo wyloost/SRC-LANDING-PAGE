@@ -15,7 +15,8 @@ import {
 dotenv.config();
 
 const SESSION_COOKIE_NAME = 'shak_dev_session';
-const SESSION_TTL_MS = 4 * 60 * 60 * 1000; // 4 hours
+const SESSION_HEARTBEAT_TTL_MS = 10 * 60 * 1000; // 10 minutes safety net while panel is open
+const SESSION_LEAVE_TTL_MS = 60 * 1000; // 1 minute grace window after panel close or pagehide
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const MAX_LOGIN_ATTEMPTS = 5;
 const ALLOWED_CATEGORIES = ['Branding', 'Packaging', 'Logo Design', 'Digital Art'] as const;
@@ -171,21 +172,17 @@ function verifySessionToken(token: unknown): DevSessionPayload | null {
 }
 
 function buildCookieHeader(value: string, maxAgeMs: number, req: Request): string {
-  const isHttps =
-    req.secure ||
-    req.get('x-forwarded-proto') === 'https' ||
-    !['localhost', '127.0.0.1'].includes(req.hostname);
-  const maxAgeSeconds = Math.max(0, Math.floor(maxAgeMs / 1000));
+  const isHttps = req.secure || req.get('x-forwarded-proto') === 'https';
+  const maxAgeSeconds = maxAgeMs <= 0 ? 0 : Math.ceil(maxAgeMs / 1000);
   const parts = [
     `${SESSION_COOKIE_NAME}=${value}`,
     'Path=/',
     `Max-Age=${maxAgeSeconds}`,
     'HttpOnly',
+    'SameSite=Strict',
   ];
   if (isHttps) {
-    parts.push('SameSite=None', 'Secure', 'Partitioned');
-  } else {
-    parts.push('SameSite=Lax');
+    parts.push('Secure');
   }
   return parts.join('; ');
 }
@@ -248,7 +245,13 @@ function requireDevSession(req: AdminRequest, res: Response, next: NextFunction)
   const rawCookie = req.cookies?.[SESSION_COOKIE_NAME];
   const session = verifySessionToken(rawCookie);
   if (!session) {
-    res.status(401).json({ error: 'Unauthorized: Developer session expired or missing.' });
+    if (rawCookie) {
+      res.setHeader('Set-Cookie', buildCookieHeader('', 0, req));
+    }
+    res.status(401).json({
+      error: 'Unauthorized: Developer session expired or missing.',
+      sessionExpired: Boolean(rawCookie),
+    });
     return;
   }
   req.devSession = session;
@@ -621,7 +624,11 @@ export function createApiApp(): express.Express {
 
   // Session inspection (read-only; never reveals secret values)
   app.get('/api/dev/session', (req, res) => {
-    const session = verifySessionToken(req.cookies?.[SESSION_COOKIE_NAME]);
+    const rawCookie = req.cookies?.[SESSION_COOKIE_NAME];
+    const session = verifySessionToken(rawCookie);
+    if (rawCookie && !session) {
+      res.setHeader('Set-Cookie', buildCookieHeader('', 0, req));
+    }
     const cloudinary = getCloudinaryConfig();
     const { adminDb, error: firestoreError } = getFirebaseAdminState();
     res.setHeader('Cache-Control', 'no-store');
@@ -668,10 +675,10 @@ export function createApiApp(): express.Express {
     const payload: DevSessionPayload = {
       role: 'developer',
       iat: now,
-      exp: now + SESSION_TTL_MS,
+      exp: now + SESSION_HEARTBEAT_TTL_MS,
     };
     const token = signSessionToken(payload);
-    res.setHeader('Set-Cookie', buildCookieHeader(token, SESSION_TTL_MS, req));
+    res.setHeader('Set-Cookie', buildCookieHeader(token, SESSION_HEARTBEAT_TTL_MS, req));
     res.json({ authenticated: true, expiresAt: payload.exp });
   });
 
@@ -735,16 +742,47 @@ export function createApiApp(): express.Express {
     const payload: DevSessionPayload = {
       role: 'developer',
       iat: now,
-      exp: now + SESSION_TTL_MS,
+      exp: now + SESSION_HEARTBEAT_TTL_MS,
     };
     const token = signSessionToken(payload);
-    res.setHeader('Set-Cookie', buildCookieHeader(token, SESSION_TTL_MS, req));
+    res.setHeader('Set-Cookie', buildCookieHeader(token, SESSION_HEARTBEAT_TTL_MS, req));
     res.json({ authenticated: true, expiresAt: payload.exp });
   });
 
   app.post('/api/dev/logout', requireSameOrigin, (req, res) => {
     res.setHeader('Set-Cookie', buildCookieHeader('', 0, req));
     res.json({ authenticated: false });
+  });
+
+  // Renew an active (non-expired) httpOnly developer session to now + 10 min while panel is open
+  app.post('/api/dev/heartbeat', requireSameOrigin, requireDevSession, (req, res) => {
+    const now = Date.now();
+    const payload: DevSessionPayload = {
+      role: 'developer',
+      iat: now,
+      exp: now + SESSION_HEARTBEAT_TTL_MS,
+    };
+    const token = signSessionToken(payload);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Set-Cookie', buildCookieHeader(token, SESSION_HEARTBEAT_TTL_MS, req));
+    res.json({ authenticated: true, expiresAt: payload.exp });
+  });
+
+  // Shorten an active (non-expired) session to now + 60s when panel closes or pagehide fires
+  app.post('/api/dev/leave', requireSameOrigin, requireDevSession, (req: AdminRequest, res) => {
+    const now = Date.now();
+    const existingExp = req.devSession!.exp;
+    const leaveExp = Math.min(existingExp, now + SESSION_LEAVE_TTL_MS);
+    const remainingMs = Math.max(0, leaveExp - now);
+    const payload: DevSessionPayload = {
+      role: 'developer',
+      iat: now,
+      exp: leaveExp,
+    };
+    const token = signSessionToken(payload);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Set-Cookie', buildCookieHeader(token, remainingMs, req));
+    res.json({ authenticated: remainingMs > 0, expiresAt: leaveExp });
   });
 
   // Server-signed Cloudinary direct upload parameters (valid httpOnly developer session required)
@@ -758,8 +796,20 @@ export function createApiApp(): express.Express {
       return;
     }
 
+    // Renew session on every upload signature request so multi-file uploads never expire mid-queue
+    const now = Date.now();
+    const renewedPayload: DevSessionPayload = {
+      role: 'developer',
+      iat: now,
+      exp: now + SESSION_HEARTBEAT_TTL_MS,
+    };
+    res.setHeader(
+      'Set-Cookie',
+      buildCookieHeader(signSessionToken(renewedPayload), SESSION_HEARTBEAT_TTL_MS, req)
+    );
+
     const purpose = req.body?.purpose === 'thumbnail' ? 'thumbnail' : 'gallery';
-    const timestamp = Math.floor(Date.now() / 1000);
+    const timestamp = Math.floor(now / 1000);
     const folder = CLOUDINARY_FOLDER;
     const format = 'webp';
     const transformation =
@@ -793,6 +843,7 @@ export function createApiApp(): express.Express {
       format,
       transformation,
       signature,
+      expiresAt: renewedPayload.exp,
     });
   });
 
