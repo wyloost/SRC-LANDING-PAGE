@@ -184,8 +184,8 @@ export interface ModalProps {
 const SIZE_CLASSES: Record<NonNullable<ModalProps['size']>, string> = {
   sm: 'max-w-sm',
   md: 'max-w-md',
-  '4xl': 'max-w-4xl',
-  '5xl': 'max-w-5xl',
+  '4xl': '',
+  '5xl': '',
 };
 
 export function Modal({
@@ -199,7 +199,7 @@ export function Modal({
   closeOnBackdrop = true,
   header,
   footer,
-  bodyClassName = 'p-5 sm:p-7',
+  bodyClassName = '',
   panelClassName = '',
   panelStyle,
   children,
@@ -402,15 +402,10 @@ export function Modal({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const containerAlignment =
-    variant === 'drawer'
-      ? 'items-start justify-center p-3 sm:p-5'
-      : 'items-center justify-center p-3 sm:p-6';
-
   const panelBaseClasses =
     variant === 'drawer'
-      ? 'rounded-[24px] w-full max-w-2xl'
-      : `rounded-[28px] w-full ${SIZE_CLASSES[size]}`;
+      ? 'rounded-[24px] max-w-2xl'
+      : `rounded-[28px] ${SIZE_CLASSES[size]}`.trim();
 
   return createPortal(
     <div
@@ -434,13 +429,13 @@ export function Modal({
         }
         pointerDownOnBackdropRef.current = false;
       }}
-      className={`modal-overlay fixed inset-0 flex ${containerAlignment}`}
+      className="modal-overlay"
       style={{ zIndex: 50 + resolvedIndex * 10 }}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
-        className={`${panelBaseClasses} modal-panel flex flex-col shadow-2xl overflow-hidden theme-surface outline-none ${panelClassName}`.trim()}
+        className={`modal-panel ${panelBaseClasses} shadow-2xl theme-surface outline-none ${panelClassName}`.trim()}
         style={{
           backgroundColor: 'var(--bg-page)',
           color: 'var(--text-primary)',
@@ -452,7 +447,7 @@ export function Modal({
 
         <div
           data-modal-scroll-body="true"
-          className={`modal-scroll-body flex-1 min-h-0 overflow-y-auto ${bodyClassName}`.trim()}
+          className={`modal-scroll-body ${bodyClassName}`.trim()}
         >
           {children}
         </div>

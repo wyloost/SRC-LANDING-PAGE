@@ -1599,6 +1599,13 @@ select {
 }
 
 .modal-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   background-color: var(--bg-header);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
@@ -1606,13 +1613,34 @@ select {
 }
 
 .modal-panel {
-  max-height: 90vh;
-  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 880px);
+  max-height: 100%;
+  margin: 0;
+  transform: none;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .modal-scroll-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  padding: 24px 24px 32px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 767px) {
+  .modal-overlay {
+    padding: max(24px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .modal-scroll-body {
+    padding: 16px 16px 24px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

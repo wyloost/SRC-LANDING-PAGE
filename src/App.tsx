@@ -2526,10 +2526,9 @@ export default function App() {
         onClose={() => setMobileMenuOpen(false)}
         variant="drawer"
         titleId="mobile-nav-drawer-title"
-        bodyClassName="px-5 py-4 sm:px-6"
         header={
           <div
-            className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 theme-surface"
+            className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-3 theme-surface"
             style={{ borderBottom: '1px solid var(--border-subtle)' }}
           >
             <span
@@ -2660,11 +2659,11 @@ export default function App() {
         onClose={() => setSelectedProjectId(null)}
         size="4xl"
         titleId="project-modal-title"
-        bodyClassName="p-5 sm:p-7 space-y-6"
+        bodyClassName="space-y-6"
         header={
           selectedProject && (
             <div
-              className="px-5 py-4 sm:px-7 flex items-center justify-between gap-4 theme-surface"
+              className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-4 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               <div className="min-w-0">
@@ -2846,11 +2845,11 @@ export default function App() {
         onClose={() => setViewerState(null)}
         size="5xl"
         titleId="image-viewer-title"
-        bodyClassName="p-4 sm:p-6 flex items-center justify-center"
+        bodyClassName="flex flex-col"
         header={
           viewerState && (
             <div
-              className="px-5 py-4 sm:px-7 flex items-center justify-between gap-4 theme-surface"
+              className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-4 theme-surface"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               <div className="min-w-0">
@@ -2965,7 +2964,7 @@ export default function App() {
             src={viewerState.images[viewerState.index]}
             alt={`${viewerState.title} — ${viewerState.index + 1}`}
             referrerPolicy="no-referrer"
-            className="max-h-[calc(90dvh-180px)] w-auto max-w-full mx-auto object-contain rounded-2xl block"
+            className="m-auto max-h-[65dvh] w-auto max-w-full object-contain rounded-2xl block"
           />
         )}
       </Modal>

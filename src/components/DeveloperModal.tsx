@@ -822,15 +822,15 @@ export function DeveloperModal({
         onClose={handleRequestClose}
         size={session.authenticated ? '4xl' : 'md'}
         titleId="dev-modal-title"
-        bodyClassName="p-5 sm:p-7 space-y-5"
+        bodyClassName="space-y-5"
         header={
           <div
-            className="px-5 py-4 sm:px-7 flex items-center justify-between gap-3 theme-surface"
+            className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-3 theme-surface"
             style={{ borderBottom: '1px solid var(--border-subtle)' }}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
               <div
-                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: 'var(--accent-soft)',
                   color: 'var(--accent-text)',
@@ -1638,10 +1638,9 @@ export function DeveloperModal({
         size="sm"
         role="alertdialog"
         titleId="dev-delete-confirm-title"
-        bodyClassName="p-5 sm:p-6"
         header={
           <div
-            className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 theme-surface"
+            className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-3 theme-surface"
             style={{ borderBottom: '1px solid var(--border-subtle)' }}
           >
             <h3
@@ -1720,10 +1719,9 @@ export function DeveloperModal({
         size="sm"
         role="alertdialog"
         titleId="dev-discard-confirm-title"
-        bodyClassName="p-5 sm:p-6"
         header={
           <div
-            className="px-5 py-4 sm:px-6 flex items-center justify-between gap-3 theme-surface"
+            className="px-4 py-3.5 sm:px-6 sm:py-4 flex items-center justify-between gap-3 theme-surface"
             style={{ borderBottom: '1px solid var(--border-subtle)' }}
           >
             <h3
