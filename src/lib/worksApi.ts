@@ -52,7 +52,9 @@ export interface DevSessionState {
   authenticated: boolean;
   expiresAt: number | null;
   needsSetup: boolean;
+  isVercel?: boolean;
   cloudinaryEnabled: boolean;
+  missingCloudinaryEnv?: string[];
 }
 
 export interface UploadResult {
@@ -60,7 +62,17 @@ export interface UploadResult {
   width: number;
   height: number;
   sizeBytes: number;
-  storage: 'cloudinary' | 'local';
+  storage: 'cloudinary';
+}
+
+interface CloudinarySignatureResponse {
+  cloudName: string;
+  apiKey: string;
+  timestamp: number;
+  folder: string;
+  format: string;
+  transformation: string;
+  signature: string;
 }
 
 export const WORK_CATEGORIES: WorkCategory[] = [
@@ -87,8 +99,6 @@ function makeImageAsset(src: string, fallbackWidth = 1200, fallbackHeight = 896)
 export function buildStarterWorksSeed(): ManagedWorkInput[] {
   return PROJECTS.map((proj, index) => {
     const idTrans = PROJECTS_ID[proj.id] || {};
-    const hiResGallery = proj.image.replace(/\.jpg$/i, '-1200.webp');
-    const gallerySrc = hiResGallery !== proj.image ? proj.image : proj.image;
     return {
       id: proj.id,
       titleEn: proj.title,
@@ -100,7 +110,7 @@ export function buildStarterWorksSeed(): ManagedWorkInput[] {
       category: proj.category,
       year: proj.year,
       thumbnail: proj.image,
-      images: [gallerySrc],
+      images: [proj.image],
       deliverables: proj.deliverables,
       deliverablesId: idTrans.deliverables || [],
       clientPlaceholder: proj.clientPlaceholder,
@@ -174,10 +184,19 @@ async function apiJson<T>(
     headers,
   });
 
-  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const rawText = await response.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+  } catch {
+    data = {};
+  }
+
   if (!response.ok) {
     const err = new Error(
-      typeof data.error === 'string' ? data.error : `Request failed (${response.status})`
+      typeof data.error === 'string'
+        ? data.error
+        : `Server request failed (${response.status} ${response.statusText || 'Error'})`
     ) as Error & {
       status?: number;
       retryAfterSeconds?: number;
@@ -294,29 +313,87 @@ export async function seedStarterWorksOnServer(
   return res.works;
 }
 
-export function uploadWorkImage(
+async function optimizeImageInBrowser(
+  file: File,
+  purpose: 'thumbnail' | 'gallery'
+): Promise<File> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return file;
+  }
+  const maxWidth = purpose === 'thumbnail' ? 960 : 1800;
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    try {
+      const scale = bitmap.width > maxWidth ? maxWidth / bitmap.width : 1;
+      const targetWidth = Math.max(1, Math.round(bitmap.width * scale));
+      const targetHeight = Math.max(1, Math.round(bitmap.height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return file;
+
+      ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, 'image/webp', 0.86)
+      );
+      if (!blob) return file;
+
+      // Keep original if already WebP and smaller without resizing
+      if (file.type === 'image/webp' && scale === 1 && blob.size >= file.size) {
+        return file;
+      }
+
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+      return new File([blob], `${baseName}.webp`, { type: 'image/webp' });
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return file;
+  }
+}
+
+export async function uploadWorkImage(
   file: File,
   purpose: 'thumbnail' | 'gallery',
   onProgress?: (percent: number) => void
 ): Promise<UploadResult> {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
   if (!allowedTypes.includes(file.type)) {
-    return Promise.reject(new Error('Only JPG, PNG, and WebP images are supported.'));
+    throw new Error('Only JPG, PNG, and WebP images are supported.');
   }
   if (file.size > 10 * 1024 * 1024) {
-    return Promise.reject(new Error('Image exceeds the 10 MB maximum file size.'));
+    throw new Error('Image exceeds the 10 MB maximum file size.');
   }
+
+  onProgress?.(5);
+  const sig = await apiJson<CloudinarySignatureResponse>(
+    '/api/upload/signature',
+    {
+      method: 'POST',
+      body: JSON.stringify({ purpose }),
+    },
+    true
+  );
+
+  onProgress?.(12);
+  const optimizedFile = await optimizeImageInBrowser(file, purpose);
 
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', `/api/upload?purpose=${purpose}`);
-    xhr.withCredentials = true;
-    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    const endpoint = `https://api.cloudinary.com/v1_1/${encodeURIComponent(sig.cloudName)}/image/upload`;
+    xhr.open('POST', endpoint);
+    // Cross-origin Cloudinary upload must NOT set withCredentials=true when using wildcard CORS
+    xhr.withCredentials = false;
+    xhr.timeout = 45000;
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {
-        const pct = Math.min(99, Math.round((event.loaded / event.total) * 100));
-        onProgress(pct);
+        const pct = 12 + Math.round((event.loaded / event.total) * 83);
+        onProgress(Math.min(95, pct));
       }
     };
 
@@ -325,28 +402,57 @@ export function uploadWorkImage(
       try {
         body = JSON.parse(xhr.responseText || '{}') as Record<string, unknown>;
       } catch {
-        // ignore parse failure
+        // Non-JSON response
       }
-      if (xhr.status >= 200 && xhr.status < 300 && typeof body.url === 'string') {
+
+      if (xhr.status >= 200 && xhr.status < 300 && typeof body.secure_url === 'string') {
         onProgress?.(100);
-        resolve(body as unknown as UploadResult);
-      } else {
-        reject(
-          new Error(
-            typeof body.error === 'string'
-              ? body.error
-              : `Upload failed with status ${xhr.status}`
-          )
-        );
+        resolve({
+          url: body.secure_url,
+          width: typeof body.width === 'number' ? body.width : 0,
+          height: typeof body.height === 'number' ? body.height : 0,
+          sizeBytes: typeof body.bytes === 'number' ? body.bytes : optimizedFile.size,
+          storage: 'cloudinary',
+        });
+        return;
       }
+
+      const cloudErr =
+        body.error &&
+        typeof body.error === 'object' &&
+        typeof (body.error as { message?: unknown }).message === 'string'
+          ? (body.error as { message: string }).message
+          : null;
+
+      reject(
+        new Error(
+          cloudErr
+            ? `Cloudinary error: ${cloudErr}`
+            : `Cloudinary upload failed (HTTP ${xhr.status}).`
+        )
+      );
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error('Upload timed out after 45 seconds. Please retry.'));
     };
 
     xhr.onerror = () => {
-      reject(new Error('Network error while uploading image.'));
+      reject(new Error('Network error while uploading to Cloudinary. Check connection and retry.'));
+    };
+
+    xhr.onabort = () => {
+      reject(new Error('Upload was cancelled.'));
     };
 
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', optimizedFile);
+    formData.append('api_key', sig.apiKey);
+    formData.append('timestamp', String(sig.timestamp));
+    formData.append('folder', sig.folder);
+    formData.append('format', sig.format);
+    formData.append('transformation', sig.transformation);
+    formData.append('signature', sig.signature);
     xhr.send(formData);
   });
 }

@@ -14,6 +14,7 @@ import {
   LogOut,
   Pencil,
   Plus,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   UploadCloud,
@@ -57,9 +58,12 @@ interface DeveloperModalProps {
 
 interface UploadQueueItem {
   id: string;
+  purpose: 'thumbnail' | 'gallery';
+  file: File;
   name: string;
   previewUrl: string;
   progress: number;
+  status: 'queued' | 'uploading' | 'error';
   error?: string;
 }
 
@@ -201,11 +205,23 @@ export function DeveloperModal({
   const [form, setForm] = useState<ManagedWorkInput>(EMPTY_FORM);
   const [savingWork, setSavingWork] = useState(false);
 
-  const [thumbUpload, setThumbUpload] = useState<UploadQueueItem | null>(null);
-  const [galleryUploads, setGalleryUploads] = useState<UploadQueueItem[]>([]);
+  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const activeUploadIdRef = useRef<string | null>(null);
+  const queueEpochRef = useRef<number>(0);
 
   const isFirebaseAuthorized =
     Boolean(firebaseUser) && firebaseUser?.email === ADMIN_EMAIL;
+
+  const clearUploadQueue = useCallback(() => {
+    queueEpochRef.current += 1;
+    activeUploadIdRef.current = null;
+    setUploadQueue((prev) => {
+      prev.forEach((item) => {
+        if (item.previewUrl.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
+      });
+      return [];
+    });
+  }, []);
 
   // Countdown timer for 15-minute lockout feedback
   useEffect(() => {
@@ -223,18 +239,9 @@ export function DeveloperModal({
       setManagerError(null);
       setManagerSuccess(null);
       setConfirmDeleteWork(null);
-      setThumbUpload((prev) => {
-        if (prev?.previewUrl.startsWith('blob:')) URL.revokeObjectURL(prev.previewUrl);
-        return null;
-      });
-      setGalleryUploads((prev) => {
-        prev.forEach((item) => {
-          if (item.previewUrl.startsWith('blob:')) URL.revokeObjectURL(item.previewUrl);
-        });
-        return [];
-      });
+      clearUploadQueue();
     }
-  }, [isOpen]);
+  }, [isOpen, clearUploadQueue]);
 
   // Automatically fetch admin works list once both cookie session and Google auth are active
   useEffect(() => {
@@ -249,8 +256,64 @@ export function DeveloperModal({
       setEditorMode('list');
       setEditingId(null);
       setConfirmDeleteWork(null);
+      clearUploadQueue();
     }
-  }, [session.authenticated]);
+  }, [session.authenticated, clearUploadQueue]);
+
+  // Sequential one-by-one Cloudinary upload worker (never runs concurrent uploads)
+  useEffect(() => {
+    if (activeUploadIdRef.current) return;
+    const nextItem = uploadQueue.find((item) => item.status === 'queued');
+    if (!nextItem) return;
+
+    const currentEpoch = queueEpochRef.current;
+    activeUploadIdRef.current = nextItem.id;
+    setUploadQueue((prev) =>
+      prev.map((q) =>
+        q.id === nextItem.id ? { ...q, status: 'uploading', progress: 0, error: undefined } : q
+      )
+    );
+
+    void (async () => {
+      try {
+        const res = await uploadWorkImage(nextItem.file, nextItem.purpose, (pct) => {
+          if (queueEpochRef.current !== currentEpoch) return;
+          setUploadQueue((prev) =>
+            prev.map((q) => (q.id === nextItem.id ? { ...q, progress: pct } : q))
+          );
+        });
+        if (queueEpochRef.current !== currentEpoch) return;
+
+        if (nextItem.purpose === 'thumbnail') {
+          setForm((prev) => ({ ...prev, thumbnail: res.url }));
+        } else {
+          setForm((prev) => ({
+            ...prev,
+            images: prev.images.length < 12 ? [...prev.images, res.url] : prev.images,
+          }));
+        }
+
+        if (nextItem.previewUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(nextItem.previewUrl);
+        }
+        setUploadQueue((prev) => prev.filter((q) => q.id !== nextItem.id));
+      } catch (err) {
+        if (queueEpochRef.current !== currentEpoch) return;
+        const msg = err instanceof Error ? err.message : 'Upload failed. Please retry.';
+        setUploadQueue((prev) =>
+          prev.map((q) =>
+            q.id === nextItem.id
+              ? { ...q, status: 'error', progress: 0, error: msg }
+              : q
+          )
+        );
+      } finally {
+        if (activeUploadIdRef.current === nextItem.id) {
+          activeUploadIdRef.current = null;
+        }
+      }
+    })();
+  }, [uploadQueue]);
 
   const handleSetupSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -363,8 +426,7 @@ export function DeveloperModal({
       ...EMPTY_FORM,
       sortOrder: works.length,
     });
-    setThumbUpload(null);
-    setGalleryUploads([]);
+    clearUploadQueue();
     setEditorMode('form');
   };
 
@@ -391,73 +453,84 @@ export function DeveloperModal({
       status: work.status,
       sortOrder: work.sortOrder,
     });
-    setThumbUpload(null);
-    setGalleryUploads([]);
+    clearUploadQueue();
     setEditorMode('form');
   };
 
-  const handleThumbnailFiles = useCallback(async (files: File[]) => {
+  const handleThumbnailFiles = useCallback((files: File[]) => {
     const file = files[0];
     if (!file) return;
     setManagerError(null);
 
     const previewUrl = URL.createObjectURL(file);
-    const itemId = `${Date.now()}-${Math.random()}`;
-    setThumbUpload({ id: itemId, name: file.name, previewUrl, progress: 0 });
-
-    try {
-      const res = await uploadWorkImage(file, 'thumbnail', (pct) => {
-        setThumbUpload((curr) => (curr?.id === itemId ? { ...curr, progress: pct } : curr));
+    const itemId = `thumb-${Date.now()}-${Math.random()}`;
+    setUploadQueue((prev) => {
+      // Cancel/remove any unstarted/errored previous thumbnail queue item cleanly
+      const filtered = prev.filter((q) => {
+        if (q.purpose === 'thumbnail' && q.status !== 'uploading') {
+          if (q.previewUrl.startsWith('blob:')) URL.revokeObjectURL(q.previewUrl);
+          return false;
+        }
+        return true;
       });
-      setForm((prev) => ({ ...prev, thumbnail: res.url }));
-      setThumbUpload(null);
-      URL.revokeObjectURL(previewUrl);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Upload failed';
-      setThumbUpload((curr) =>
-        curr?.id === itemId ? { ...curr, error: msg } : curr
-      );
-      setManagerError(msg);
-    }
+      return [
+        ...filtered,
+        {
+          id: itemId,
+          purpose: 'thumbnail',
+          file,
+          name: file.name,
+          previewUrl,
+          progress: 0,
+          status: 'queued',
+        },
+      ];
+    });
   }, []);
 
-  const handleGalleryFiles = useCallback(async (files: File[]) => {
-    setManagerError(null);
-    const remainingSlots = Math.max(0, 12 - form.images.length);
-    const batch = files.slice(0, remainingSlots);
-    if (batch.length < files.length) {
-      setManagerError('Maximum 12 full-width images per work.');
-    }
-
-    for (const file of batch) {
-      const previewUrl = URL.createObjectURL(file);
-      const itemId = `${Date.now()}-${Math.random()}`;
-      setGalleryUploads((prev) => [
-        ...prev,
-        { id: itemId, name: file.name, previewUrl, progress: 0 },
-      ]);
-
-      try {
-        const res = await uploadWorkImage(file, 'gallery', (pct) => {
-          setGalleryUploads((prev) =>
-            prev.map((q) => (q.id === itemId ? { ...q, progress: pct } : q))
-          );
-        });
-        setForm((prev) => ({
-          ...prev,
-          images: prev.images.length < 12 ? [...prev.images, res.url] : prev.images,
-        }));
-        setGalleryUploads((prev) => prev.filter((q) => q.id !== itemId));
-        URL.revokeObjectURL(previewUrl);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Upload failed';
-        setGalleryUploads((prev) =>
-          prev.map((q) => (q.id === itemId ? { ...q, error: msg } : q))
-        );
-        setManagerError(msg);
+  const handleGalleryFiles = useCallback(
+    (files: File[]) => {
+      setManagerError(null);
+      const pendingGalleryCount = uploadQueue.filter((q) => q.purpose === 'gallery').length;
+      const remainingSlots = Math.max(0, 12 - (form.images.length + pendingGalleryCount));
+      const batch = files.slice(0, remainingSlots);
+      if (batch.length < files.length) {
+        setManagerError('Maximum 12 full-width images per work.');
       }
-    }
-  }, [form.images.length]);
+      if (batch.length === 0) return;
+
+      const queuedItems: UploadQueueItem[] = batch.map((file, idx) => ({
+        id: `gallery-${Date.now()}-${idx}-${Math.random()}`,
+        purpose: 'gallery',
+        file,
+        name: file.name,
+        previewUrl: URL.createObjectURL(file),
+        progress: 0,
+        status: 'queued',
+      }));
+      setUploadQueue((prev) => [...prev, ...queuedItems]);
+    },
+    [form.images.length, uploadQueue]
+  );
+
+  const handleRetryUpload = (itemId: string) => {
+    setManagerError(null);
+    setUploadQueue((prev) =>
+      prev.map((q) =>
+        q.id === itemId ? { ...q, status: 'queued', progress: 0, error: undefined } : q
+      )
+    );
+  };
+
+  const handleDismissUpload = (itemId: string) => {
+    setUploadQueue((prev) => {
+      const target = prev.find((q) => q.id === itemId);
+      if (target?.previewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(target.previewUrl);
+      }
+      return prev.filter((q) => q.id !== itemId);
+    });
+  };
 
   const handleMoveGalleryImage = (index: number, delta: -1 | 1) => {
     const target = index + delta;
@@ -846,7 +919,9 @@ export function DeveloperModal({
                     ? `Database authorized (${firebaseUser?.email})`
                     : `Connect ${ADMIN_EMAIL} to enable database writes`}
                   {' · '}
-                  {session.cloudinaryEnabled ? 'Cloudinary WebP CDN' : 'Server WebP Storage'}
+                  {session.cloudinaryEnabled
+                    ? 'Cloudinary Signed Direct WebP'
+                    : `Cloudinary Missing (${(session.missingCloudinaryEnv || ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']).join(', ')})`}
                 </div>
               </div>
 
@@ -1286,7 +1361,7 @@ export function DeveloperModal({
                 {/* Thumbnail Drag & Drop Upload */}
                 <div className="space-y-2.5">
                   <label className="block type-caption font-semibold">
-                    Thumbnail Image * (auto-compressed to WebP)
+                    Thumbnail Image * (direct signed Cloudinary WebP)
                   </label>
                   <DropImageZone
                     label="Drop thumbnail here or click to browse"
@@ -1294,111 +1369,196 @@ export function DeveloperModal({
                     onFiles={handleThumbnailFiles}
                   />
 
-                  {thumbUpload && (
-                    <div
-                      className="p-3 rounded-xl flex items-center gap-3"
-                      style={{
-                        backgroundColor: 'var(--bg-section-alt)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <img
-                        src={thumbUpload.previewUrl}
-                        alt="Uploading thumbnail preview"
-                        className="w-12 h-12 rounded-lg object-cover shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="type-caption truncate">{thumbUpload.name}</div>
-                        <div className="mt-1.5 h-2 rounded-full overflow-hidden bg-black/25">
-                          <div
-                            className="h-full transition-all"
-                            style={{
-                              width: `${thumbUpload.progress}%`,
-                              backgroundColor: 'var(--accent-bg)',
-                            }}
-                          />
-                        </div>
-                      </div>
-                      <span className="type-caption tabular-nums font-bold">
-                        {thumbUpload.progress}%
-                      </span>
-                    </div>
-                  )}
-
-                  {form.thumbnail && !thumbUpload && (
-                    <div
-                      className="p-2.5 rounded-xl flex items-center justify-between gap-3"
-                      style={{
-                        backgroundColor: 'var(--bg-section-alt)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <img
-                          src={form.thumbnail}
-                          alt="Current thumbnail"
-                          className="w-16 h-12 rounded-lg object-cover shrink-0"
-                        />
-                        <span className="type-caption truncate" style={{ color: 'var(--text-secondary)' }}>
-                          {form.thumbnail}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setForm({ ...form, thumbnail: '' })}
-                        className="px-3 h-8 rounded-lg type-caption"
-                        style={{ color: '#fca5a5' }}
+                  {uploadQueue
+                    .filter((item) => item.purpose === 'thumbnail')
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-xl space-y-2"
+                        style={{
+                          backgroundColor: 'var(--bg-section-alt)',
+                          border: item.error
+                            ? '1px solid rgba(239, 68, 68, 0.45)'
+                            : '1px solid var(--border-subtle)',
+                        }}
                       >
-                        Remove
-                      </button>
-                    </div>
-                  )}
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={item.previewUrl}
+                            alt="Thumbnail upload preview"
+                            className="w-12 h-12 rounded-lg object-cover shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="type-caption truncate">{item.name}</div>
+                            <div className="mt-1.5 h-2 rounded-full overflow-hidden bg-black/25">
+                              <div
+                                className="h-full transition-all"
+                                style={{
+                                  width: item.error ? '100%' : `${item.progress}%`,
+                                  backgroundColor: item.error ? '#ef4444' : 'var(--accent-bg)',
+                                }}
+                              />
+                            </div>
+                          </div>
+                          <span className="type-caption tabular-nums font-bold shrink-0">
+                            {item.error
+                              ? 'Failed'
+                              : item.status === 'queued'
+                                ? 'Queued'
+                                : `${item.progress}%`}
+                          </span>
+                        </div>
+                        {item.error && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span className="type-caption text-red-300">{item.error}</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleRetryUpload(item.id)}
+                                className="inline-flex items-center gap-1 px-3 h-8 rounded-lg type-caption font-semibold"
+                                style={{
+                                  backgroundColor: 'var(--accent-soft)',
+                                  color: 'var(--accent-text)',
+                                  border: '1px solid var(--accent-border)',
+                                }}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Retry</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDismissUpload(item.id)}
+                                className="px-2.5 h-8 rounded-lg type-caption"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+
+                  {form.thumbnail &&
+                    !uploadQueue.some((q) => q.purpose === 'thumbnail') && (
+                      <div
+                        className="p-2.5 rounded-xl flex items-center justify-between gap-3"
+                        style={{
+                          backgroundColor: 'var(--bg-section-alt)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={form.thumbnail}
+                            alt="Current thumbnail"
+                            className="w-16 h-12 rounded-lg object-cover shrink-0"
+                          />
+                          <span
+                            className="type-caption truncate"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {form.thumbnail}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setForm({ ...form, thumbnail: '' })}
+                          className="px-3 h-8 rounded-lg type-caption"
+                          style={{ color: '#fca5a5' }}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    )}
                 </div>
 
                 {/* Full-Width Portfolio Images (Several) */}
                 <div className="space-y-2.5">
                   <label className="block type-caption font-semibold">
-                    Full-Width Portfolio Images ({form.images.length}/12 · auto-compressed to WebP)
+                    Full-Width Portfolio Images ({form.images.length}/12 · direct signed Cloudinary WebP)
                   </label>
                   <DropImageZone
                     multiple
-                    disabled={form.images.length >= 12}
+                    disabled={
+                      form.images.length +
+                        uploadQueue.filter((q) => q.purpose === 'gallery').length >=
+                      12
+                    }
                     label="Drop one or several portfolio images here"
-                    hint="JPG, PNG, or WebP · Max 10 MB each · Rendered full-width in detail view"
+                    hint="JPG, PNG, or WebP · Max 10 MB each · Uploaded one by one"
                     onFiles={handleGalleryFiles}
                   />
 
-                  {galleryUploads.map((item) => (
-                    <div
-                      key={item.id}
-                      className="p-3 rounded-xl flex items-center gap-3"
-                      style={{
-                        backgroundColor: 'var(--bg-section-alt)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <img
-                        src={item.previewUrl}
-                        alt={item.name}
-                        className="w-14 h-10 rounded-lg object-cover shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="type-caption truncate">{item.name}</div>
-                        <div className="mt-1 h-2 rounded-full overflow-hidden bg-black/25">
-                          <div
-                            className="h-full transition-all"
-                            style={{
-                              width: `${item.progress}%`,
-                              backgroundColor: item.error ? '#ef4444' : 'var(--accent-bg)',
-                            }}
+                  {uploadQueue
+                    .filter((item) => item.purpose === 'gallery')
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-xl space-y-2"
+                        style={{
+                          backgroundColor: 'var(--bg-section-alt)',
+                          border: item.error
+                            ? '1px solid rgba(239, 68, 68, 0.45)'
+                            : '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <img
+                            src={item.previewUrl}
+                            alt={item.name}
+                            className="w-14 h-10 rounded-lg object-cover shrink-0"
                           />
+                          <div className="flex-1 min-w-0">
+                            <div className="type-caption truncate">{item.name}</div>
+                            <div className="mt-1 h-2 rounded-full overflow-hidden bg-black/25">
+                              <div
+                                className="h-full transition-all"
+                                style={{
+                                  width: item.error ? '100%' : `${item.progress}%`,
+                                  backgroundColor: item.error ? '#ef4444' : 'var(--accent-bg)',
+                                }}
+                              />
+                            </div>
+                          </div>
+                          <span className="type-caption tabular-nums font-bold shrink-0">
+                            {item.error
+                              ? 'Failed'
+                              : item.status === 'queued'
+                                ? 'Queued'
+                                : `${item.progress}%`}
+                          </span>
                         </div>
+                        {item.error && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <span className="type-caption text-red-300">{item.error}</span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleRetryUpload(item.id)}
+                                className="inline-flex items-center gap-1 px-3 h-8 rounded-lg type-caption font-semibold"
+                                style={{
+                                  backgroundColor: 'var(--accent-soft)',
+                                  color: 'var(--accent-text)',
+                                  border: '1px solid var(--accent-border)',
+                                }}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Retry</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDismissUpload(item.id)}
+                                className="px-2.5 h-8 rounded-lg type-caption"
+                                style={{ color: 'var(--text-secondary)' }}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
-                      <span className="type-caption tabular-nums font-bold">
-                        {item.error ? 'Err' : `${item.progress}%`}
-                      </span>
-                    </div>
-                  ))}
+                    ))}
 
                   {form.images.length > 0 && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1453,11 +1613,22 @@ export function DeveloperModal({
                   )}
                 </div>
 
+                {uploadQueue.length > 0 && (
+                  <p className="type-caption text-right" style={{ color: 'var(--text-secondary)' }}>
+                    {uploadQueue.some((q) => q.status === 'error')
+                      ? 'Retry or remove failed uploads before saving.'
+                      : 'Uploading images sequentially — save unlocks when complete.'}
+                  </p>
+                )}
+
                 <div className="pt-2 flex items-center justify-end gap-3">
                   <button
                     type="button"
                     disabled={savingWork}
-                    onClick={() => setEditorMode('list')}
+                    onClick={() => {
+                      clearUploadQueue();
+                      setEditorMode('list');
+                    }}
                     className="px-5 min-h-[44px] rounded-full type-button"
                     style={{
                       backgroundColor: 'var(--bg-surface)',
@@ -1469,7 +1640,7 @@ export function DeveloperModal({
                   </button>
                   <GlowButton
                     type="submit"
-                    disabled={savingWork || Boolean(thumbUpload) || galleryUploads.length > 0}
+                    disabled={savingWork || uploadQueue.length > 0 || !form.thumbnail.trim()}
                     className="px-6 min-h-[44px] rounded-full type-button inline-flex items-center gap-2 disabled:opacity-60"
                     style={{
                       backgroundColor: 'var(--accent-bg)',

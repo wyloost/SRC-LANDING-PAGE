@@ -7,7 +7,14 @@ import {
   signOut,
   type User,
 } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  collection,
+  getDocsFromServer,
+  getFirestore,
+  limit,
+  query,
+  where,
+} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
 export const ADMIN_EMAIL = 'wyloostudio@gmail.com';
@@ -73,7 +80,9 @@ export function handleFirestoreError(
 
 export async function testFirestoreConnection(): Promise<void> {
   try {
-    await getDocFromServer(doc(db, 'works', '__connection_probe__'));
+    await getDocsFromServer(
+      query(collection(db, 'works'), where('status', '==', 'published'), limit(1))
+    );
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
       console.error('Please check your Firebase configuration: client is offline.');
