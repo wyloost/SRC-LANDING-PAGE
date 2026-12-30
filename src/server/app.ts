@@ -8,9 +8,8 @@ import {
   type DocumentSnapshot,
 } from 'firebase-admin/firestore';
 import {
-  adminDb,
-  firebaseAdminError,
   firebaseConfig,
+  getFirebaseAdminState,
 } from '../lib/firebase-admin.js';
 
 dotenv.config();
@@ -557,6 +556,56 @@ async function fetchPublishedWorksViaRest(): Promise<Array<Record<string, unknow
     .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
 }
 
+function formatFirestoreAdminError(
+  error: unknown,
+  fallbackMessage: string
+): { status: number; message: string } {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? (error as { code?: unknown }).code
+      : undefined;
+  const rawMessage = error instanceof Error ? error.message : String(error);
+
+  if (code === 7 || code === 'permission-denied' || /PERMISSION_DENIED/i.test(rawMessage)) {
+    return {
+      status: 403,
+      message: `Firestore permission denied for FIREBASE_SERVICE_ACCOUNT. Grant Cloud Datastore User (roles/datastore.user) in Google Cloud IAM for project "${firebaseConfig.projectId}".`,
+    };
+  }
+
+  if (
+    code === 16 ||
+    code === 'unauthenticated' ||
+    /UNAUTHENTICATED|invalid_grant|DECODER routines|PEM/i.test(rawMessage)
+  ) {
+    return {
+      status: 502,
+      message:
+        'FIREBASE_SERVICE_ACCOUNT credentials were rejected by Google Auth. Verify or regenerate the JSON key in Firebase Console -> Service Accounts.',
+    };
+  }
+
+  if (code === 5 || /NOT_FOUND/i.test(rawMessage)) {
+    return {
+      status: 502,
+      message: `Firestore database "${firebaseConfig.firestoreDatabaseId || '(default)'}" or target document was not found in project "${firebaseConfig.projectId}".`,
+    };
+  }
+
+  if (code === 6 || /ALREADY_EXISTS/i.test(rawMessage)) {
+    return {
+      status: 409,
+      message: 'A portfolio work with this ID already exists.',
+    };
+  }
+
+  const concise = rawMessage.replace(/\s+/g, ' ').trim().slice(0, 180);
+  return {
+    status: 500,
+    message: concise ? `${fallbackMessage} (${concise})` : fallbackMessage,
+  };
+}
+
 export function createApiApp(): express.Express {
   const app = express();
   app.set('trust proxy', 1);
@@ -574,6 +623,7 @@ export function createApiApp(): express.Express {
   app.get('/api/dev/session', (req, res) => {
     const session = verifySessionToken(req.cookies?.[SESSION_COOKIE_NAME]);
     const cloudinary = getCloudinaryConfig();
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
     res.setHeader('Cache-Control', 'no-store');
     res.json({
       authenticated: Boolean(session),
@@ -583,7 +633,7 @@ export function createApiApp(): express.Express {
       cloudinaryEnabled: cloudinary.missingEnvVars.length === 0,
       missingCloudinaryEnv: cloudinary.missingEnvVars,
       firestoreEnabled: Boolean(adminDb),
-      firestoreError: firebaseAdminError,
+      firestoreError,
     });
   });
 
@@ -750,6 +800,7 @@ export function createApiApp(): express.Express {
   app.get('/api/works', async (req, res) => {
     const session = verifySessionToken(req.cookies?.[SESSION_COOKIE_NAME]);
     const isAdmin = Boolean(session);
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
 
     try {
       res.setHeader('Cache-Control', 'no-store');
@@ -757,7 +808,7 @@ export function createApiApp(): express.Express {
       if (!adminDb) {
         if (isAdmin) {
           res.status(503).json({
-            error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+            error: firestoreError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
           });
           return;
         }
@@ -767,12 +818,10 @@ export function createApiApp(): express.Express {
       }
 
       if (isAdmin) {
-        const snapshot = await adminDb
-          .collection('works')
-          .orderBy('sortOrder', 'asc')
-          .limit(100)
-          .get();
-        const works = snapshot.docs.map(snapshotToManagedWork);
+        const snapshot = await adminDb.collection('works').limit(100).get();
+        const works = snapshot.docs
+          .map(snapshotToManagedWork)
+          .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
         res.json({ works, adminView: true });
         return;
       }
@@ -788,15 +837,20 @@ export function createApiApp(): express.Express {
       res.json({ works, adminView: false });
     } catch (error) {
       console.error('Failed to fetch works:', error);
-      res.status(500).json({ error: 'Unable to load portfolio works from database.' });
+      const formatted = formatFirestoreAdminError(
+        error,
+        'Unable to load portfolio works from database.'
+      );
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 
   // Server-checked Create Work (firebase-admin + httpOnly session)
   app.post('/api/works', requireSameOrigin, requireDevSession, async (req, res) => {
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
     if (!adminDb) {
       res.status(503).json({
-        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+        error: firestoreError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
       });
       return;
     }
@@ -830,15 +884,17 @@ export function createApiApp(): express.Express {
       });
     } catch (error) {
       console.error('Create work error:', error);
-      res.status(500).json({ error: 'Failed to create portfolio work.' });
+      const formatted = formatFirestoreAdminError(error, 'Failed to create portfolio work.');
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 
   // Server-checked Reorder Works (placed before /:id)
   app.patch('/api/works/reorder', requireSameOrigin, requireDevSession, async (req, res) => {
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
     if (!adminDb) {
       res.status(503).json({
-        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+        error: firestoreError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
       });
       return;
     }
@@ -860,7 +916,7 @@ export function createApiApp(): express.Express {
     try {
       const batch = adminDb.batch();
       orderedIds.forEach((id: string, index: number) => {
-        const docRef = adminDb!.collection('works').doc(id);
+        const docRef = adminDb.collection('works').doc(id);
         batch.update(docRef, {
           sortOrder: index,
           updatedAt: FieldValue.serverTimestamp(),
@@ -870,15 +926,17 @@ export function createApiApp(): express.Express {
       res.json({ ok: true });
     } catch (error) {
       console.error('Reorder works error:', error);
-      res.status(500).json({ error: 'Failed to save new order.' });
+      const formatted = formatFirestoreAdminError(error, 'Failed to save new order.');
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 
   // Server-checked Update Work (firebase-admin + httpOnly session)
   app.put('/api/works/:id', requireSameOrigin, requireDevSession, async (req, res) => {
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
     if (!adminDb) {
       res.status(503).json({
-        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+        error: firestoreError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
       });
       return;
     }
@@ -915,15 +973,17 @@ export function createApiApp(): express.Express {
       });
     } catch (error) {
       console.error('Update work error:', error);
-      res.status(500).json({ error: 'Failed to update portfolio work.' });
+      const formatted = formatFirestoreAdminError(error, 'Failed to update portfolio work.');
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 
   // Server-checked Delete Work (firebase-admin + httpOnly session)
   app.delete('/api/works/:id', requireSameOrigin, requireDevSession, async (req, res) => {
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
     if (!adminDb) {
       res.status(503).json({
-        error: firebaseAdminError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+        error: firestoreError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
       });
       return;
     }
@@ -945,7 +1005,8 @@ export function createApiApp(): express.Express {
       res.json({ deletedId: workId });
     } catch (error) {
       console.error('Delete work error:', error);
-      res.status(500).json({ error: 'Failed to delete portfolio work.' });
+      const formatted = formatFirestoreAdminError(error, 'Failed to delete portfolio work.');
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 

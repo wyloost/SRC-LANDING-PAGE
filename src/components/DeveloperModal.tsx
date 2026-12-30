@@ -859,7 +859,7 @@ export function DeveloperModal({
                 </div>
                 <div style={{ color: 'var(--text-secondary)' }}>
                   {session.firestoreEnabled === false
-                    ? 'Missing FIREBASE_SERVICE_ACCOUNT'
+                    ? 'Firestore Admin Unavailable'
                     : 'Firestore Admin Connected'}
                   {' · '}
                   {session.cloudinaryEnabled
