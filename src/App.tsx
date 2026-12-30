@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useState, useEffect, useRef } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -15,6 +15,8 @@ import {
   Share2,
   Sparkles,
   Compass,
+  Lock,
+  Unlock,
   Menu,
   X,
   Mail,
@@ -25,6 +27,7 @@ import {
   Award,
   Clock,
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { useTranslation } from 'react-i18next';
 import {
   DESIGNER_PROFILE,
@@ -51,6 +54,21 @@ import { NotFoundPage } from './components/NotFoundPage';
 import { ServicesSelector } from './components/ServicesSelector';
 import { HeroTypingLine } from './components/HeroTypingLine';
 import { CustomSelect } from './components/CustomSelect';
+import { DeveloperModal } from './components/DeveloperModal';
+import {
+  ADMIN_EMAIL,
+  subscribeFirebaseAuth,
+  testFirestoreConnection,
+} from './lib/firebase';
+import {
+  buildStarterWorksSeed,
+  fetchDevSession,
+  fetchWorksFromApi,
+  seedStarterWorksOnServer,
+  workToLocalizedProject,
+  type DevSessionState,
+  type ManagedWork,
+} from './lib/worksApi';
 
 const NAV_ITEMS = [
   { id: 'hero', labelKey: 'nav.home' },
@@ -149,10 +167,10 @@ function ResponsivePicture({
         }
       : undefined;
 
-  if (isCustomOverride) {
+  if (isCustomOverride || (!asset.avifSrcSet && !asset.webpSrcSet)) {
     return (
       <img
-        src={customSrc}
+        src={customSrc || asset.fallback}
         alt={alt}
         width={asset.width}
         height={asset.height}
@@ -208,15 +226,38 @@ export default function App() {
   const marqueeItems = getLocalizedMarqueeItems(locale);
   const stats = getLocalizedStats(locale);
   const services = getLocalizedServices(locale);
-  const projects = getLocalizedProjects(locale);
+  const staticProjects = getLocalizedProjects(locale).map((p) => ({
+    ...p,
+    images: [p.image],
+  }));
   const processSteps = getLocalizedProcessSteps(locale);
   const pricingPackages = getLocalizedPricingPackages(locale);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [devModalOpen, setDevModalOpen] = useState(false);
+  const [devSession, setDevSession] = useState<DevSessionState>({
+    authenticated: false,
+    expiresAt: null,
+    needsSetup: false,
+    cloudinaryEnabled: false,
+  });
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [dbWorks, setDbWorks] = useState<ManagedWork[]>([]);
+  const [dbWorksLoaded, setDbWorksLoaded] = useState(false);
+  const [dbIsAdminView, setDbIsAdminView] = useState(false);
+  const autoSeededRef = useRef(false);
+
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [copiedEmail, setCopiedEmail] = useState(false);
+
+  const publishedDbProjects = dbWorks
+    .filter((w) => w.status === 'published')
+    .map((w) => workToLocalizedProject(w, locale));
+
+  const projects =
+    dbIsAdminView || dbWorks.length > 0 ? publishedDbProjects : staticProjects;
 
   const selectedProject = selectedProjectId
     ? projects.find((p) => p.id === selectedProjectId) ?? null
@@ -226,6 +267,56 @@ export default function App() {
     DESIGNER_PROFILE.portrait || PORTFOLIO_IMAGES.portraitAsset.fallback
   );
   const [heroCutoutFailed, setHeroCutoutFailed] = useState(false);
+
+  const refreshWorks = useCallback(async (includeDrafts: boolean) => {
+    try {
+      const res = await fetchWorksFromApi(includeDrafts);
+      setDbWorks(res.works);
+      setDbIsAdminView(res.adminView);
+      setDbWorksLoaded(true);
+    } catch {
+      setDbWorksLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    void testFirestoreConnection();
+    void fetchDevSession()
+      .then((s) => setDevSession(s))
+      .catch(() => {});
+    const unsubscribe = subscribeFirebaseAuth((user) => {
+      setFirebaseUser(user);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    const canAdminRead =
+      devSession.authenticated && firebaseUser?.email === ADMIN_EMAIL;
+    void refreshWorks(canAdminRead);
+  }, [devSession.authenticated, firebaseUser, refreshWorks]);
+
+  useEffect(() => {
+    const canAdminWrite =
+      devSession.authenticated && firebaseUser?.email === ADMIN_EMAIL;
+    if (
+      canAdminWrite &&
+      dbWorksLoaded &&
+      dbIsAdminView &&
+      dbWorks.length === 0 &&
+      !autoSeededRef.current
+    ) {
+      autoSeededRef.current = true;
+      void seedStarterWorksOnServer(buildStarterWorksSeed())
+        .then((seeded) => {
+          if (seeded.length > 0) setDbWorks(seeded);
+        })
+        .catch(() => {
+          autoSeededRef.current = false;
+        });
+    }
+  }, [devSession.authenticated, firebaseUser, dbWorksLoaded, dbIsAdminView, dbWorks.length]);
 
   const heroFallbackIdxRef = useRef<number>(0);
   const heroParallaxRef = useRef<HTMLDivElement | null>(null);
@@ -392,16 +483,17 @@ export default function App() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (selectedProjectId) setSelectedProjectId(null);
+      if (devModalOpen) setDevModalOpen(false);
+      else if (selectedProjectId) setSelectedProjectId(null);
       else if (mobileMenuOpen) setMobileMenuOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedProjectId, mobileMenuOpen]);
+  }, [devModalOpen, selectedProjectId, mobileMenuOpen]);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    const hasModal = Boolean(selectedProjectId);
+    const hasModal = Boolean(selectedProjectId || devModalOpen);
     const previousOverflow = document.body.style.overflow;
     if (hasModal) {
       document.body.style.overflow = 'hidden';
@@ -409,7 +501,7 @@ export default function App() {
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [selectedProjectId]);
+  }, [selectedProjectId, devModalOpen]);
 
   const handleHeroImgError = () => {
     const fallbacks = [
@@ -713,6 +805,34 @@ export default function App() {
               <span>{t('nav.whatsapp')}</span>
             </GlowAnchor>
 
+            {/* Developer Mode Entry beside WhatsApp (desktop & large tablet) */}
+            <GlowButton
+              type="button"
+              onClick={() => setDevModalOpen(true)}
+              aria-label={t('dev.openAria')}
+              title={t('dev.navButton')}
+              className="hidden lg:inline-flex items-center justify-center w-11 h-11 rounded-full shrink-0"
+              style={
+                devSession.authenticated
+                  ? {
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--accent-text)',
+                      border: '1px solid var(--accent-border)',
+                    }
+                  : {
+                      backgroundColor: 'var(--bg-surface)',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid var(--border-subtle)',
+                    }
+              }
+            >
+              {devSession.authenticated ? (
+                <Unlock className="w-4 h-4" />
+              ) : (
+                <Lock className="w-4 h-4" />
+              )}
+            </GlowButton>
+
             {/* Mobile menu toggle (>= 44x44px touch target) */}
             <GlowButton
               type="button"
@@ -769,14 +889,14 @@ export default function App() {
               })}
 
               <div
-                className="pt-4 mt-2 flex flex-col gap-3"
+                className="pt-4 mt-2 flex flex-col sm:flex-row gap-3"
                 style={{ borderTop: '1px solid var(--border-subtle)' }}
               >
                 <GlowAnchor
                   href={profile.whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl type-button"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-6 min-h-[48px] rounded-xl type-button"
                   style={{
                     backgroundColor: 'var(--accent-bg)',
                     color: 'var(--accent-on-bg)',
@@ -785,6 +905,36 @@ export default function App() {
                   <span aria-hidden="true" className="whatsapp-icon w-4 h-4 shrink-0" />
                   <span>{t('nav.chatWhatsApp')}</span>
                 </GlowAnchor>
+
+                <GlowButton
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setDevModalOpen(true);
+                  }}
+                  aria-label={t('dev.openAria')}
+                  className="inline-flex items-center justify-center gap-2 px-5 min-h-[48px] rounded-xl type-button"
+                  style={
+                    devSession.authenticated
+                      ? {
+                          backgroundColor: 'var(--accent-soft)',
+                          color: 'var(--accent-text)',
+                          border: '1px solid var(--accent-border)',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border-subtle)',
+                        }
+                  }
+                >
+                  {devSession.authenticated ? (
+                    <Unlock className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <Lock className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{t('dev.navButton')}</span>
+                </GlowButton>
               </div>
             </nav>
           </div>
@@ -1464,14 +1614,14 @@ export default function App() {
                       </div>
                     </div>
 
-                    {/* Project Details */}
+                    {/* Project Details: Clean Thumbnail + Title */}
                     <div className="card-pad flex-1 flex flex-col justify-between">
                       <div>
                         <div
                           className="flex items-center justify-between type-caption mb-2"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          <span>{project.clientPlaceholder}</span>
+                          <span>{t(`work.categories.${project.category}`)}</span>
                           <span className="tabular-nums font-semibold">{project.year}</span>
                         </div>
 
@@ -1481,32 +1631,6 @@ export default function App() {
                         >
                           {project.title}
                         </h3>
-
-                        <p
-                          className="type-body mt-4 line-clamp-2"
-                          style={{ color: 'var(--text-secondary)' }}
-                        >
-                          {project.summary}
-                        </p>
-                      </div>
-
-                      <div
-                        className="mt-6 pt-4 flex flex-wrap items-center gap-2 theme-surface"
-                        style={{ borderTop: '1px solid var(--border-subtle)' }}
-                      >
-                        {project.deliverables.slice(0, 3).map((item, dIdx) => (
-                          <span
-                            key={dIdx}
-                            className="type-caption px-3 py-1 rounded-md"
-                            style={{
-                              backgroundColor: 'var(--bg-section-alt)',
-                              color: 'var(--text-primary)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            {item}
-                          </span>
-                        ))}
                       </div>
                     </div>
                   </GlowCard>
@@ -2411,67 +2535,97 @@ export default function App() {
             </div>
 
             <div className="p-5 sm:p-7 overflow-y-auto space-y-6">
-              <div
-                className="rounded-2xl overflow-hidden aspect-[4/3]"
-                style={{
-                  backgroundColor: 'var(--bg-section-alt)',
-                  border: '1px solid var(--border-subtle)',
-                }}
-              >
-                <ResponsivePicture
-                  asset={selectedProject.imageAsset}
-                  alt={t('work.imageAlt', {
-                    title: selectedProject.title,
-                    category: t(`work.categories.${selectedProject.category}`),
-                  })}
-                  sizes="(max-width: 768px) 92vw, 800px"
-                  className="w-full h-full"
-                  imgStyle={{ objectFit: 'cover', objectPosition: '50% 50%' }}
-                />
+              {/* Full-width portfolio images */}
+              <div className="space-y-4">
+                {(selectedProject.images && selectedProject.images.length > 0
+                  ? selectedProject.images
+                  : [selectedProject.image]
+                ).map((imgSrc, imgIdx) => {
+                  const isPrimaryBundled =
+                    imgSrc === selectedProject.imageAsset.fallback &&
+                    Boolean(
+                      selectedProject.imageAsset.avifSrcSet ||
+                        selectedProject.imageAsset.webpSrcSet
+                    );
+                  return (
+                    <div
+                      key={`${imgSrc}-${imgIdx}`}
+                      className="rounded-2xl overflow-hidden w-full"
+                      style={{
+                        backgroundColor: 'var(--bg-section-alt)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      {isPrimaryBundled ? (
+                        <ResponsivePicture
+                          asset={selectedProject.imageAsset}
+                          alt={t('work.imageAlt', {
+                            title: selectedProject.title,
+                            category: t(`work.categories.${selectedProject.category}`),
+                          })}
+                          sizes="(max-width: 768px) 92vw, 800px"
+                          className="w-full h-auto block"
+                          imgStyle={{ objectFit: 'cover', objectPosition: '50% 50%' }}
+                        />
+                      ) : (
+                        <img
+                          src={imgSrc}
+                          alt={`${selectedProject.title} — ${imgIdx + 1}`}
+                          loading={imgIdx === 0 ? 'eager' : 'lazy'}
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-auto block object-cover"
+                        />
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
               <div>
                 <h4
-                  className="type-h4 mb-4"
+                  className="type-h4 mb-3"
                   style={{ color: 'var(--accent-text)' }}
                 >
                   {t('work.modalOverview')}
                 </h4>
                 <p
-                  className="type-body"
+                  className="type-body whitespace-pre-line"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {selectedProject.description}
                 </p>
               </div>
 
-              <div>
-                <h4
-                  className="type-h4 mb-4"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  {t('work.modalDeliverables')}
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {selectedProject.deliverables.map((deliv, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 rounded-xl type-caption flex items-center gap-2 theme-surface"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <Check
-                        className="w-4 h-4 shrink-0"
-                        style={{ color: 'var(--accent-text)' }}
-                      />
-                      <span className="break-words">{deliv}</span>
-                    </div>
-                  ))}
+              {selectedProject.deliverables && selectedProject.deliverables.length > 0 && (
+                <div>
+                  <h4
+                    className="type-h4 mb-4"
+                    style={{ color: 'var(--accent-text)' }}
+                  >
+                    {t('work.modalDeliverables')}
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {selectedProject.deliverables.map((deliv, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl type-caption flex items-center gap-2 theme-surface"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <Check
+                          className="w-4 h-4 shrink-0"
+                          style={{ color: 'var(--accent-text)' }}
+                        />
+                        <span className="break-words">{deliv}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div
@@ -2482,7 +2636,8 @@ export default function App() {
               }}
             >
               <span className="type-caption" style={{ color: 'var(--text-secondary)' }}>
-                {selectedProject.clientPlaceholder}
+                {selectedProject.clientPlaceholder ||
+                  `${t(`work.categories.${selectedProject.category}`)} · ${selectedProject.year}`}
               </span>
               <GlowButton
                 type="button"
@@ -2503,6 +2658,18 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* DEVELOPER MODE MODAL */}
+      <DeveloperModal
+        isOpen={devModalOpen}
+        onClose={() => setDevModalOpen(false)}
+        session={devSession}
+        onSessionChange={setDevSession}
+        firebaseUser={firebaseUser}
+        works={dbWorks}
+        onWorksUpdated={setDbWorks}
+        onRefreshWorks={refreshWorks}
+      />
 
     </div>
   );

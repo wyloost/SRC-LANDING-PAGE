@@ -162,5 +162,9 @@
     "notFoundDescription": "Maaf, halaman yang Anda cari tidak tersedia atau mungkin telah dipindahkan. Anda dapat kembali ke beranda atau menjelajahi portofolio saya.",
     "notFoundHomeCta": "Kembali ke Beranda",
     "notFoundProjectsCta": "Jelajahi Proyek"
+  },
+  "dev": {
+    "openAria": "Buka Mode Developer",
+    "navButton": "Mode Developer"
   }
 }

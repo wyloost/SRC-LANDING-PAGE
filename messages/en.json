@@ -162,5 +162,9 @@
     "notFoundDescription": "Sorry, the page you are looking for doesn't exist or may have been moved. You can return to the homepage or explore my portfolio.",
     "notFoundHomeCta": "Back to Home",
     "notFoundProjectsCta": "Explore Projects"
+  },
+  "dev": {
+    "openAria": "Open Developer Mode",
+    "navButton": "Developer Mode"
   }
 }

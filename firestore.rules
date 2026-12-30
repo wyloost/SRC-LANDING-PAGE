@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all unspecified paths by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email_verified == true &&
+        (
+          request.auth.token.email == 'wyloostudio@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidOptionalStringList(data, key, maxItems, maxItemLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= maxItemLen))
+      );
+    }
+
+    function isValidWorkShape(data) {
+      return data.keys().hasAll([
+          'titleEn',
+          'descriptionEn',
+          'category',
+          'year',
+          'thumbnail',
+          'images',
+          'status',
+          'sortOrder',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'titleEn',
+          'titleId',
+          'descriptionEn',
+          'descriptionId',
+          'summaryEn',
+          'summaryId',
+          'category',
+          'year',
+          'thumbnail',
+          'images',
+          'deliverables',
+          'deliverablesId',
+          'clientPlaceholder',
+          'clientPlaceholderId',
+          'status',
+          'sortOrder',
+          'ownerId',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.titleEn is string && data.titleEn.size() >= 1 && data.titleEn.size() <= 140 &&
+        isValidOptionalString(data, 'titleId', 140) &&
+        data.descriptionEn is string && data.descriptionEn.size() >= 1 && data.descriptionEn.size() <= 4000 &&
+        isValidOptionalString(data, 'descriptionId', 4000) &&
+        isValidOptionalString(data, 'summaryEn', 500) &&
+        isValidOptionalString(data, 'summaryId', 500) &&
+        data.category is string && data.category in ['Branding', 'Packaging', 'Logo Design', 'Digital Art'] &&
+        data.year is string && data.year.size() == 4 && data.year.matches('^[0-9]{4}$') &&
+        data.thumbnail is string && data.thumbnail.size() >= 1 && data.thumbnail.size() <= 1200 &&
+        data.images is list && data.images.size() <= 12 &&
+        (data.images.size() == 0 || (data.images[0] is string && data.images[0].size() <= 1200)) &&
+        isValidOptionalStringList(data, 'deliverables', 10, 120) &&
+        isValidOptionalStringList(data, 'deliverablesId', 10, 120) &&
+        isValidOptionalString(data, 'clientPlaceholder', 120) &&
+        isValidOptionalString(data, 'clientPlaceholderId', 120) &&
+        data.status is string && data.status in ['published', 'draft'] &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100000 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128;
+    }
+
+    function isValidWorkCreate(data) {
+      return isValidWorkShape(data) &&
+        data.ownerId == request.auth.uid &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidWorkUpdate(newData, oldData) {
+      return isValidWorkShape(newData) &&
+        newData.ownerId == oldData.ownerId &&
+        newData.createdAt == oldData.createdAt &&
+        newData.updatedAt == request.time &&
+        newData.diff(oldData).affectedKeys().hasOnly([
+          'titleEn',
+          'titleId',
+          'descriptionEn',
+          'descriptionId',
+          'summaryEn',
+          'summaryId',
+          'category',
+          'year',
+          'thumbnail',
+          'images',
+          'deliverables',
+          'deliverablesId',
+          'clientPlaceholder',
+          'clientPlaceholderId',
+          'status',
+          'sortOrder',
+          'updatedAt'
+        ]);
+    }
+
+    match /works/{workId} {
+      allow get: if isValidId(workId) && (existing().status == 'published' || isAdmin());
+      allow list: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin() && isValidId(workId) && isValidWorkCreate(incoming());
+      allow update: if isAdmin() && isValidId(workId) && isValidWorkUpdate(incoming(), existing());
+      allow delete: if isAdmin() && isValidId(workId);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
