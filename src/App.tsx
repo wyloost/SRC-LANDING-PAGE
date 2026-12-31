@@ -1156,8 +1156,8 @@ export default function App() {
                         <img
                           src={PORTFOLIO_IMAGES.portraitCutout}
                           alt={t('hero.portraitAlt', { name: profile.name })}
-                          width={1086}
-                          height={1448}
+                          width={1728}
+                          height={2304}
                           loading="eager"
                           decoding="async"
                           fetchPriority="high"

@@ -1072,11 +1072,11 @@ textarea:focus-visible {
 }
 
 .hero-portrait-clip-mask {
-  -webkit-mask-image: url('/images/hero-portrait-cutout.webp');
+  -webkit-mask-image: url('/assets/aistudio/1798705718079_75d87c43.png');
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: bottom center;
   -webkit-mask-size: contain;
-  mask-image: url('/images/hero-portrait-cutout.webp');
+  mask-image: url('/assets/aistudio/1798705718079_75d87c43.png');
   mask-repeat: no-repeat;
   mask-position: bottom center;
   mask-size: contain;
