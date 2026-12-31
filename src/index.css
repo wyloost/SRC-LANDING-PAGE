@@ -1100,6 +1100,8 @@ textarea:focus-visible {
 
   #hero {
     overflow-x: clip;
+    padding-bottom: 0;
+    margin-bottom: 0;
   }
 
   #hero .hero-grid {
@@ -1123,10 +1125,22 @@ textarea:focus-visible {
     margin: 0;
   }
 
-  #hero .hero-group-portrait {
+  #hero .hero-typing-wrap {
     order: 3;
-    padding-top: 20px;
+    margin: 0;
+  }
+
+  #hero .hero-group-bottom {
+    order: 4;
     padding-bottom: 8px;
+    min-width: 0;
+  }
+
+  #hero .hero-group-portrait {
+    order: 5;
+    padding-top: 20px;
+    padding-bottom: 0;
+    margin-bottom: 0;
     justify-self: center;
     width: 100%;
     min-width: 0;
@@ -1151,17 +1165,6 @@ textarea:focus-visible {
     left: auto;
     bottom: 14%;
     max-width: calc(100% - 12px);
-  }
-
-  #hero .hero-typing-wrap {
-    order: 4;
-    margin: 0;
-  }
-
-  #hero .hero-group-bottom {
-    order: 5;
-    padding-bottom: 28px;
-    min-width: 0;
   }
 }
 

@@ -34,6 +34,7 @@ function loadFirebaseConfig(): FirebaseAppletConfig {
   } catch {
     const candidatePaths = [
       new URL('../../firebase-applet-config.json', import.meta.url),
+      new URL('../firebase-applet-config.json', import.meta.url),
       path.resolve(process.cwd(), 'firebase-applet-config.json'),
     ];
     for (const candidate of candidatePaths) {
