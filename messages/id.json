@@ -144,6 +144,7 @@
     "successWhatsAppCta": "Buka Chat WhatsApp Otomatis",
     "sendAnother": "Kirim inquiry lain",
     "whatsappPrefill": "Halo {{designer}}! Saya {{client}}. Saya tertarik dengan layanan {{service}} (Anggaran: {{budget}}). Detail: {{details}}",
+    "whatsappPrefillNoBudget": "Halo {{designer}}! Saya {{client}}. Saya tertarik dengan layanan {{service}}. Detail: {{details}}",
     "whatsappFallbackClient": "klien baru",
     "whatsappFallbackDetails": "Saya ingin mendiskusikan proyek baru."
   },

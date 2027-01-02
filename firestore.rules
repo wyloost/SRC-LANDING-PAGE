@@ -19,5 +19,11 @@ service cloud.firestore {
       allow list: if resource.data.status == 'published';
       allow create, update, delete: if false;
     }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'visibility';
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
   }
 }

@@ -59,13 +59,16 @@ import { DeveloperModal } from './components/DeveloperModal';
 import { Modal, registerModalBackgroundRoot } from './components/Modal';
 import { testFirestoreConnection } from './lib/firebase';
 import {
+  DEFAULT_VISIBILITY_SETTINGS,
   fetchDevSession,
+  fetchVisibilitySettings,
   fetchWorksFromApi,
   heartbeatDevSession,
   sendDevLeaveBeacon,
   workToLocalizedProject,
   type DevSessionState,
   type ManagedWork,
+  type VisibilitySettings,
 } from './lib/worksApi';
 
 const NAV_ITEMS = [
@@ -244,6 +247,18 @@ export default function App() {
   const [dbWorks, setDbWorks] = useState<ManagedWork[]>([]);
   const [dbFetchOk, setDbFetchOk] = useState(false);
   const [dbIsAdminView, setDbIsAdminView] = useState(false);
+  const [visibility, setVisibility] = useState<VisibilitySettings>(DEFAULT_VISIBILITY_SETTINGS);
+  const [visibilityLoaded, setVisibilityLoaded] = useState(false);
+
+  const showServices = visibilityLoaded && visibility.services;
+  const showProcess = visibilityLoaded && visibility.process;
+  const showEstimatedBudget = visibilityLoaded && visibility.estimatedBudget;
+
+  const visibleNavItems = NAV_ITEMS.filter((item) => {
+    if (item.id === 'services') return showServices;
+    if (item.id === 'process') return showProcess;
+    return true;
+  });
 
   const [activeSection, setActiveSection] = useState<string>('hero');
   const [activeCategory, setActiveCategory] = useState<string>('All');
@@ -294,6 +309,18 @@ export default function App() {
     }
   }, []);
 
+  const refreshVisibility = useCallback(async () => {
+    try {
+      const next = await fetchVisibilitySettings();
+      setVisibility(next);
+    } catch {
+      // Fail open: if loading visibility settings fails, show everything
+      setVisibility({ ...DEFAULT_VISIBILITY_SETTINGS });
+    } finally {
+      setVisibilityLoaded(true);
+    }
+  }, []);
+
   useEffect(() => {
     devExpiresAtRef.current = devSession.expiresAt;
   }, [devSession.expiresAt]);
@@ -301,10 +328,11 @@ export default function App() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     void testFirestoreConnection();
+    void refreshVisibility();
     void fetchDevSession()
       .then((s) => setDevSession(s))
       .catch(() => {});
-  }, []);
+  }, [refreshVisibility]);
 
   useEffect(() => {
     void refreshWorks();
@@ -491,10 +519,13 @@ export default function App() {
 
   // Scroll to matching section when landing directly on /about, /id/about, or #hash
   useEffect(() => {
-    if (typeof window === 'undefined' || route.isNotFound) return;
+    if (typeof window === 'undefined' || route.isNotFound || !visibilityLoaded) return;
     const hashTarget = window.location.hash.replace(/^#/, '');
     const targetId = route.sectionId || hashTarget;
     if (!targetId) return;
+    if ((targetId === 'services' && !showServices) || (targetId === 'process' && !showProcess)) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       const el = document.getElementById(targetId);
       if (el) {
@@ -503,7 +534,7 @@ export default function App() {
       }
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [route.sectionId, route.isNotFound]);
+  }, [route.sectionId, route.isNotFound, visibilityLoaded, showServices, showProcess]);
 
   const handleSwitchLocale = (nextLocale: Locale) => {
     if (typeof window === 'undefined' || nextLocale === route.locale) return;
@@ -595,7 +626,14 @@ export default function App() {
   // Track active section in navbar via IntersectionObserver
   useEffect(() => {
     if (typeof window === 'undefined' || route.isNotFound) return;
-    const sectionIds = NAV_ITEMS.map((item) => item.id);
+    if ((activeSection === 'services' && !showServices) || (activeSection === 'process' && !showProcess)) {
+      setActiveSection('about');
+    }
+    const sectionIds = NAV_ITEMS.filter((item) => {
+      if (item.id === 'services') return showServices;
+      if (item.id === 'process') return showProcess;
+      return true;
+    }).map((item) => item.id);
     const elements = sectionIds
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el !== null);
@@ -616,7 +654,7 @@ export default function App() {
 
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [route.isNotFound]);
+  }, [route.isNotFound, showServices, showProcess, activeSection]);
 
   const handleHeroImgError = () => {
     const fallbacks = [
@@ -722,20 +760,29 @@ export default function App() {
   };
 
   const constructWhatsAppUrl = () => {
-    const text = encodeURIComponent(
-      t('contact.whatsappPrefill', {
-        designer: profile.name,
-        client: formState.name || t('contact.whatsappFallbackClient'),
-        service: selectedServiceLabel,
-        budget: selectedBudgetLabel,
-        details: formState.message || t('contact.whatsappFallbackDetails'),
-      })
-    );
+    const messageText = showEstimatedBudget
+      ? t('contact.whatsappPrefill', {
+          designer: profile.name,
+          client: formState.name || t('contact.whatsappFallbackClient'),
+          service: selectedServiceLabel,
+          budget: selectedBudgetLabel,
+          details: formState.message || t('contact.whatsappFallbackDetails'),
+        })
+      : t('contact.whatsappPrefillNoBudget', {
+          designer: profile.name,
+          client: formState.name || t('contact.whatsappFallbackClient'),
+          service: selectedServiceLabel,
+          details: formState.message || t('contact.whatsappFallbackDetails'),
+        });
+    const text = encodeURIComponent(messageText);
     const cleanNumber = profile.whatsappNumber.replace(/[^0-9]/g, '');
     return `https://wa.me/${cleanNumber}?text=${text}`;
   };
 
   const scrollToSection = (id: string) => {
+    if ((id === 'services' && !showServices) || (id === 'process' && !showProcess)) {
+      return;
+    }
     const hadOverlay = mobileMenuOpen || Boolean(selectedProjectId) || Boolean(viewerState);
     setMobileMenuOpen(false);
     setActiveSection(id);
@@ -880,7 +927,7 @@ export default function App() {
 
           {/* Desktop Navigation Links with Sliding Underline & Active State */}
           <nav aria-label={t('nav.mainLabel')} className="hidden lg:flex items-center gap-1 xl:gap-4 min-w-0">
-            {NAV_ITEMS.map((nav) => {
+            {visibleNavItems.map((nav) => {
               const isActive = !route.isNotFound && activeSection === nav.id;
               const href = buildLocalizedPath(
                 locale,
@@ -1268,7 +1315,7 @@ export default function App() {
           style={{
             backgroundColor: 'var(--bg-section-alt)',
             color: 'var(--text-primary)',
-            borderBottom: '1px solid var(--border-subtle)',
+            borderBottom: showServices ? '1px solid var(--border-subtle)' : 'none',
           }}
         >
           <div className="site-container">
@@ -1396,27 +1443,40 @@ export default function App() {
                       : stat.icon === 'layers'
                         ? Layers
                         : Award;
+                  const isTargetVisible = stat.targetSection !== 'process' || showProcess;
 
                   return (
                     <Reveal key={stat.icon} delayMs={120 + idx * 70}>
                       <GlowCard
-                        interactive
+                        interactive={isTargetVisible}
                         glowSize={240}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => scrollToSection(stat.targetSection)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            scrollToSection(stat.targetSection);
-                          }
-                        }}
-                        aria-label={t('about.statAriaLabel', {
-                          value: stat.value,
-                          label: stat.label,
-                          section: t(`nav.${stat.targetSection}`),
-                        })}
-                        className="group h-full p-5 lg:p-6 rounded-[24px] flex flex-col justify-between gap-6 cursor-pointer shadow-sm"
+                        role={isTargetVisible ? 'button' : undefined}
+                        tabIndex={isTargetVisible ? 0 : undefined}
+                        onClick={
+                          isTargetVisible ? () => scrollToSection(stat.targetSection) : undefined
+                        }
+                        onKeyDown={
+                          isTargetVisible
+                            ? (e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  scrollToSection(stat.targetSection);
+                                }
+                              }
+                            : undefined
+                        }
+                        aria-label={
+                          isTargetVisible
+                            ? t('about.statAriaLabel', {
+                                value: stat.value,
+                                label: stat.label,
+                                section: t(`nav.${stat.targetSection}`),
+                              })
+                            : undefined
+                        }
+                        className={`group h-full p-5 lg:p-6 rounded-[24px] flex flex-col justify-between gap-6 shadow-sm ${
+                          isTargetVisible ? 'cursor-pointer' : ''
+                        }`.trim()}
                         style={{
                           backgroundColor: 'var(--bg-surface)',
                           border: '1px solid var(--border-subtle)',
@@ -1460,11 +1520,13 @@ export default function App() {
                             </p>
                           </div>
 
-                          <ArrowUpRight
-                            aria-hidden="true"
-                            className="w-5 h-5 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
-                            style={{ color: 'var(--accent-text)' }}
-                          />
+                          {isTargetVisible && (
+                            <ArrowUpRight
+                              aria-hidden="true"
+                              className="w-5 h-5 shrink-0 transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
+                              style={{ color: 'var(--accent-text)' }}
+                            />
+                          )}
                         </div>
                       </GlowCard>
                     </Reveal>
@@ -1476,50 +1538,52 @@ export default function App() {
         </section>
 
         {/* 5. SERVICES SECTION */}
-        <section
-          id="services"
-          className="section-space theme-surface"
-          style={{
-            backgroundColor: 'var(--bg-page)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <div className="site-container">
-            <Reveal>
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 lg:mb-12">
-                <div>
-                  <div
-                    className="type-label uppercase tracking-[0.12em] mb-3"
-                    style={{ color: 'var(--accent-text)' }}
-                  >
-                    {t('services.eyebrow')}
+        {showServices && (
+          <section
+            id="services"
+            className="section-space theme-surface"
+            style={{
+              backgroundColor: 'var(--bg-page)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <div className="site-container">
+              <Reveal>
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 lg:mb-12">
+                  <div>
+                    <div
+                      className="type-label uppercase tracking-[0.12em] mb-3"
+                      style={{ color: 'var(--accent-text)' }}
+                    >
+                      {t('services.eyebrow')}
+                    </div>
+                    <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
+                      {t('services.heading')}
+                    </h2>
                   </div>
-                  <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                    {t('services.heading')}
-                  </h2>
+                  <p
+                    className="type-subtitle md:max-w-md"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {t('services.subtitle')}
+                  </p>
                 </div>
-                <p
-                  className="type-subtitle md:max-w-md"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {t('services.subtitle')}
-                </p>
-              </div>
-            </Reveal>
+              </Reveal>
 
-            <Reveal delayMs={80}>
-              <ServicesSelector
-                services={services}
-                processSteps={processSteps}
-                getServiceIcon={getServiceIcon}
-                onInquireService={(serviceId) => {
-                  setFormState((prev) => ({ ...prev, serviceId }));
-                  scrollToSection('contact');
-                }}
-              />
-            </Reveal>
-          </div>
-        </section>
+              <Reveal delayMs={80}>
+                <ServicesSelector
+                  services={services}
+                  processSteps={processSteps}
+                  getServiceIcon={getServiceIcon}
+                  onInquireService={(serviceId) => {
+                    setFormState((prev) => ({ ...prev, serviceId }));
+                    scrollToSection('contact');
+                  }}
+                />
+              </Reveal>
+            </div>
+          </section>
+        )}
 
         {/* 6. SELECTED PROJECTS */}
         <section
@@ -1680,106 +1744,108 @@ export default function App() {
         </section>
 
         {/* 7. DESIGN PROCESS */}
-        <section
-          id="process"
-          className="section-space theme-surface"
-          style={{
-            backgroundColor: 'var(--bg-page)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <div className="site-container">
-            <Reveal>
-              <div className="text-center max-w-2xl mx-auto mb-10 lg:mb-12">
-                <div
-                  className="type-label uppercase tracking-[0.12em] mb-3"
-                  style={{ color: 'var(--accent-text)' }}
-                >
-                  {t('process.eyebrow')}
-                </div>
-                <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
-                  {t('process.heading')}
-                </h2>
-                <p
-                  className="type-subtitle mx-auto mt-4"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  {t('process.subtitle')}
-                </p>
-              </div>
-            </Reveal>
-
-            {/* 1 col mobile -> 2 cols tablet -> 4 cols desktop */}
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 lg:gap-6">
-              {processSteps.map((step, index) => (
-                <Reveal key={step.step} delayMs={index * 70}>
-                  <GlowCard
-                    interactive
-                    className="h-full card-pad rounded-[24px] flex flex-col justify-between"
-                    style={{
-                      backgroundColor: 'var(--bg-surface)',
-                      border: '1px solid var(--border-subtle)',
-                    }}
+        {showProcess && (
+          <section
+            id="process"
+            className="section-space theme-surface"
+            style={{
+              backgroundColor: 'var(--bg-page)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <div className="site-container">
+              <Reveal>
+                <div className="text-center max-w-2xl mx-auto mb-10 lg:mb-12">
+                  <div
+                    className="type-label uppercase tracking-[0.12em] mb-3"
+                    style={{ color: 'var(--accent-text)' }}
                   >
-                    <div>
-                      <div className="flex items-center justify-between mb-6">
-                        <span
-                          className="type-step"
-                          style={{ color: 'var(--accent-text)' }}
-                        >
-                          {step.step}
-                        </span>
-                        <span
-                          className="type-caption font-semibold px-3 py-1 rounded-full"
-                          style={{
-                            backgroundColor: 'var(--bg-section-alt)',
-                            color: 'var(--text-secondary)',
-                            border: '1px solid var(--border-subtle)',
-                          }}
-                        >
-                          {step.duration}
-                        </span>
-                      </div>
+                    {t('process.eyebrow')}
+                  </div>
+                  <h2 className="type-h2" style={{ color: 'var(--text-primary)' }}>
+                    {t('process.heading')}
+                  </h2>
+                  <p
+                    className="type-subtitle mx-auto mt-4"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {t('process.subtitle')}
+                  </p>
+                </div>
+              </Reveal>
 
-                      <h3
-                        className="type-h3"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {step.name}
-                      </h3>
-
-                      <p
-                        className="type-body mt-4"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {step.summary}
-                      </p>
-                    </div>
-
-                    <div
-                      className="mt-6 pt-5 space-y-2.5 theme-surface"
-                      style={{ borderTop: '1px solid var(--border-subtle)' }}
+              {/* 1 col mobile -> 2 cols tablet -> 4 cols desktop */}
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 lg:gap-6">
+                {processSteps.map((step, index) => (
+                  <Reveal key={step.step} delayMs={index * 70}>
+                    <GlowCard
+                      interactive
+                      className="h-full card-pad rounded-[24px] flex flex-col justify-between"
+                      style={{
+                        backgroundColor: 'var(--bg-surface)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
                     >
-                      {step.activities.map((act, aIdx) => (
-                        <div
-                          key={aIdx}
-                          className="flex items-start gap-2 type-caption"
+                      <div>
+                        <div className="flex items-center justify-between mb-6">
+                          <span
+                            className="type-step"
+                            style={{ color: 'var(--accent-text)' }}
+                          >
+                            {step.step}
+                          </span>
+                          <span
+                            className="type-caption font-semibold px-3 py-1 rounded-full"
+                            style={{
+                              backgroundColor: 'var(--bg-section-alt)',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            {step.duration}
+                          </span>
+                        </div>
+
+                        <h3
+                          className="type-h3"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {step.name}
+                        </h3>
+
+                        <p
+                          className="type-body mt-4"
                           style={{ color: 'var(--text-secondary)' }}
                         >
-                          <Check
-                            className="w-4 h-4 shrink-0 mt-0.5"
-                            style={{ color: 'var(--accent-text)' }}
-                          />
-                          <span>{act}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </GlowCard>
-                </Reveal>
-              ))}
+                          {step.summary}
+                        </p>
+                      </div>
+
+                      <div
+                        className="mt-6 pt-5 space-y-2.5 theme-surface"
+                        style={{ borderTop: '1px solid var(--border-subtle)' }}
+                      >
+                        {step.activities.map((act, aIdx) => (
+                          <div
+                            key={aIdx}
+                            className="flex items-start gap-2 type-caption"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            <Check
+                              className="w-4 h-4 shrink-0 mt-0.5"
+                              style={{ color: 'var(--accent-text)' }}
+                            />
+                            <span>{act}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </GlowCard>
+                  </Reveal>
+                ))}
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
 
         {/* 8. PRICING & CONTACT SECTION */}
         <section
@@ -1788,7 +1854,7 @@ export default function App() {
           style={{
             backgroundColor: 'var(--bg-section-alt)',
             color: 'var(--text-primary)',
-            borderTop: '1px solid var(--border-subtle)',
+            borderTop: showProcess ? '1px solid var(--border-subtle)' : 'none',
           }}
         >
           <div className="site-container">
@@ -2305,7 +2371,13 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                      <div
+                        className={
+                          showEstimatedBudget
+                            ? 'grid grid-cols-1 sm:grid-cols-2 gap-6'
+                            : 'grid grid-cols-1 gap-6'
+                        }
+                      >
                         {/* Primary Service */}
                         <div>
                           <label
@@ -2330,30 +2402,32 @@ export default function App() {
                         </div>
 
                         {/* Budget Tier */}
-                        <div>
-                          <label
-                            htmlFor="budget"
-                            className="block type-label uppercase mb-2"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {t('contact.labelBudget')}
-                          </label>
-                          <CustomSelect
-                            id="budget"
-                            name="budget"
-                            value={formState.budgetId}
-                            onChange={(val) =>
-                              setFormState({
-                                ...formState,
-                                budgetId: val as 'starter' | 'growth' | 'premium',
-                              })
-                            }
-                            options={pricingPackages.map((pkg) => ({
-                              value: pkg.id,
-                              label: pkg.budgetOption,
-                            }))}
-                          />
-                        </div>
+                        {showEstimatedBudget && (
+                          <div>
+                            <label
+                              htmlFor="budget"
+                              className="block type-label uppercase mb-2"
+                              style={{ color: 'var(--text-secondary)' }}
+                            >
+                              {t('contact.labelBudget')}
+                            </label>
+                            <CustomSelect
+                              id="budget"
+                              name="budget"
+                              value={formState.budgetId}
+                              onChange={(val) =>
+                                setFormState({
+                                  ...formState,
+                                  budgetId: val as 'starter' | 'growth' | 'premium',
+                                })
+                              }
+                              options={pricingPackages.map((pkg) => ({
+                                value: pkg.id,
+                                label: pkg.budgetOption,
+                              }))}
+                            />
+                          </div>
+                        )}
                       </div>
 
                       {/* Message */}
@@ -2466,7 +2540,7 @@ export default function App() {
             </div>
 
             <nav aria-label={t('nav.footerLabel')} className="flex flex-wrap items-center gap-4 sm:gap-5">
-              {NAV_ITEMS.map((nav) => {
+              {visibleNavItems.map((nav) => {
                 const href = buildLocalizedPath(
                   locale,
                   '/',
@@ -2624,7 +2698,7 @@ export default function App() {
         }
       >
         <nav aria-label={t('nav.mainLabel')} className="flex flex-col gap-1.5">
-          {NAV_ITEMS.map((nav) => {
+          {visibleNavItems.map((nav) => {
             const isActive = !route.isNotFound && activeSection === nav.id;
             const href = buildLocalizedPath(
               locale,
@@ -2978,6 +3052,9 @@ export default function App() {
         works={dbWorks}
         onWorksUpdated={setDbWorks}
         onRefreshWorks={refreshWorks}
+        visibility={visibility}
+        onVisibilityChange={setVisibility}
+        onRefreshVisibility={refreshVisibility}
         onUploadActivityChange={setIsUploadInProgress}
       />
     </>

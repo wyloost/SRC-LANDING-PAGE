@@ -57,6 +57,18 @@ export interface DevSessionState {
   firestoreError?: string | null;
 }
 
+export interface VisibilitySettings {
+  services: boolean;
+  process: boolean;
+  estimatedBudget: boolean;
+}
+
+export const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
+  services: true,
+  process: true,
+  estimatedBudget: true,
+};
+
 export interface UploadResult {
   url: string;
   width: number;
@@ -271,6 +283,48 @@ export async function reorderWorksOnServer(orderedIds: string[]): Promise<void> 
     method: 'PATCH',
     body: JSON.stringify({ orderedIds }),
   });
+}
+
+function normalizeVisibilityResponse(raw: unknown): VisibilitySettings {
+  if (!raw || typeof raw !== 'object') {
+    return { ...DEFAULT_VISIBILITY_SETTINGS };
+  }
+  const v = raw as Record<string, unknown>;
+  return {
+    services: typeof v.services === 'boolean' ? v.services : true,
+    process: typeof v.process === 'boolean' ? v.process : true,
+    estimatedBudget: typeof v.estimatedBudget === 'boolean' ? v.estimatedBudget : true,
+  };
+}
+
+export async function fetchVisibilitySettings(timeoutMs = 5000): Promise<VisibilitySettings> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+  try {
+    const data = await apiJson<{ visibility?: unknown }>('/api/settings/visibility', {
+      method: 'GET',
+      signal: controller?.signal,
+    });
+    return normalizeVisibilityResponse(data.visibility);
+  } finally {
+    if (timer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(timer);
+    }
+  }
+}
+
+export async function updateVisibilitySettings(
+  next: VisibilitySettings
+): Promise<VisibilitySettings> {
+  const data = await apiJson<{ visibility?: unknown }>('/api/settings/visibility', {
+    method: 'PUT',
+    body: JSON.stringify(next),
+  });
+  return normalizeVisibilityResponse(data.visibility);
 }
 
 async function optimizeImageInBrowser(

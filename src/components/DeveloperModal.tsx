@@ -26,11 +26,13 @@ import {
   logoutDevSession,
   reorderWorksOnServer,
   setupDevCode,
+  updateVisibilitySettings,
   updateWorkOnServer,
   uploadWorkImage,
   type DevSessionState,
   type ManagedWork,
   type ManagedWorkInput,
+  type VisibilitySettings,
   type WorkCategory,
   type WorkStatus,
 } from '../lib/worksApi';
@@ -45,6 +47,9 @@ interface DeveloperModalProps {
   works: ManagedWork[];
   onWorksUpdated: (nextWorks: ManagedWork[]) => void;
   onRefreshWorks: () => Promise<void>;
+  visibility: VisibilitySettings;
+  onVisibilityChange: (next: VisibilitySettings) => void;
+  onRefreshVisibility?: () => Promise<void>;
   onUploadActivityChange?: (uploading: boolean) => void;
 }
 
@@ -165,6 +170,31 @@ function DropImageZone({
   );
 }
 
+const VISIBILITY_ITEMS: Array<{
+  key: keyof VisibilitySettings;
+  label: string;
+  description: string;
+}> = [
+  {
+    key: 'services',
+    label: 'Services section',
+    description:
+      'Controls visibility of the Services section, navbar/drawer/footer links, and buttons scrolling to it.',
+  },
+  {
+    key: 'process',
+    label: 'Process section',
+    description:
+      'Controls visibility of the Process section, navbar/drawer/footer links, and buttons scrolling to it.',
+  },
+  {
+    key: 'estimatedBudget',
+    label: 'Estimated Budget field in the contact form',
+    description:
+      'Controls whether the Estimated Budget selector appears in the contact form and WhatsApp brief.',
+  },
+];
+
 export function DeveloperModal({
   isOpen,
   onClose,
@@ -173,8 +203,12 @@ export function DeveloperModal({
   works,
   onWorksUpdated,
   onRefreshWorks,
+  visibility,
+  onVisibilityChange,
+  onRefreshVisibility,
   onUploadActivityChange,
 }: DeveloperModalProps) {
+  const [activeTab, setActiveTab] = useState<'works' | 'visibility'>('works');
   const [codeInput, setCodeInput] = useState('');
   const [confirmCodeInput, setConfirmCodeInput] = useState('');
   const [showCode, setShowCode] = useState(false);
@@ -186,6 +220,12 @@ export function DeveloperModal({
   const [managerSuccess, setManagerSuccess] = useState<string | null>(null);
   const [reorderingBusy, setReorderingBusy] = useState(false);
   const [statusBusyId, setStatusBusyId] = useState<string | null>(null);
+
+  const [savingVisibilityKey, setSavingVisibilityKey] = useState<keyof VisibilitySettings | null>(
+    null
+  );
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+  const [visibilitySuccess, setVisibilitySuccess] = useState<string | null>(null);
 
   const [confirmDeleteWork, setConfirmDeleteWork] = useState<ManagedWork | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -279,6 +319,8 @@ export function DeveloperModal({
     if (!isOpen) {
       setManagerError(null);
       setManagerSuccess(null);
+      setVisibilityError(null);
+      setVisibilitySuccess(null);
       setConfirmDeleteWork(null);
       setConfirmDiscardOpen(false);
       if (!hasActiveUpload) {
@@ -287,12 +329,13 @@ export function DeveloperModal({
     }
   }, [isOpen, hasActiveUpload, clearUploadQueue]);
 
-  // Fetch all works (including drafts) once authenticated via httpOnly session
+  // Fetch all works (including drafts) and current visibility settings once authenticated via httpOnly session
   useEffect(() => {
     if (isOpen && session.authenticated) {
       void onRefreshWorks();
+      void onRefreshVisibility?.();
     }
-  }, [isOpen, session.authenticated, onRefreshWorks]);
+  }, [isOpen, session.authenticated, onRefreshWorks, onRefreshVisibility]);
 
   // Preserve unsaved form on automatic expiry; only show expiry prompt notice when locked unexpectedly
   useEffect(() => {
@@ -442,12 +485,44 @@ export function DeveloperModal({
       clearUploadQueue();
       setAuthError(null);
       setManagerSuccess(null);
+      setVisibilityError(null);
+      setVisibilitySuccess(null);
+      setActiveTab('works');
       onSessionChange({ ...session, authenticated: false, expiresAt: null });
       await onRefreshWorks();
       onClose();
     } catch (err) {
       explicitLogoutRef.current = false;
       setManagerError(err instanceof Error ? err.message : 'Logout failed.');
+    }
+  };
+
+  const handleToggleVisibility = async (key: keyof VisibilitySettings) => {
+    if (savingVisibilityKey !== null) return;
+    setVisibilityError(null);
+    setVisibilitySuccess(null);
+    setSavingVisibilityKey(key);
+
+    const nextSettings: VisibilitySettings = {
+      ...visibility,
+      [key]: !visibility[key],
+    };
+    const itemMeta = VISIBILITY_ITEMS.find((item) => item.key === key);
+
+    try {
+      const saved = await updateVisibilitySettings(nextSettings);
+      onVisibilityChange(saved);
+      setVisibilitySuccess(
+        `${itemMeta?.label || 'Setting'} is now ${saved[key] ? 'Shown' : 'Hidden'}.`
+      );
+    } catch (err) {
+      if (!handlePossibleSessionExpiry(err)) {
+        setVisibilityError(
+          err instanceof Error ? err.message : 'Failed to save visibility setting.'
+        );
+      }
+    } finally {
+      setSavingVisibilityKey(null);
     }
   };
 
@@ -738,7 +813,7 @@ export function DeveloperModal({
         <span>{session.needsSetup ? 'Save & Unlock' : 'Unlock Developer Mode'}</span>
       </GlowButton>
     </div>
-  ) : editorMode === 'list' ? (
+  ) : activeTab === 'visibility' ? undefined : editorMode === 'list' ? (
     <div
       className="px-5 py-4 sm:px-7 flex flex-wrap items-center justify-between gap-3 theme-surface"
       style={{
@@ -852,11 +927,13 @@ export function DeveloperModal({
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {session.authenticated
-                    ? editorMode === 'form'
-                      ? editingId
-                        ? 'Edit Portfolio Work'
-                        : 'Add Portfolio Work'
-                      : 'Manage Portfolio Works'
+                    ? activeTab === 'visibility'
+                      ? 'Visibility Settings'
+                      : editorMode === 'form'
+                        ? editingId
+                          ? 'Edit Portfolio Work'
+                          : 'Add Portfolio Work'
+                        : 'Manage Portfolio Works'
                     : session.needsSetup
                       ? 'Set Developer Secret Code'
                       : 'Enter Secret Code'}
@@ -1044,37 +1121,243 @@ export function DeveloperModal({
               </div>
             )}
 
-            {managerError && (
-              <div
-                role="alert"
-                className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
-                style={{
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                  border: '1px solid rgba(239, 68, 68, 0.4)',
-                  color: '#fca5a5',
+            {/* Developer Mode Tabs: Portfolio Works | Visibility */}
+            <div
+              role="tablist"
+              aria-label="Developer workspace sections"
+              className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl"
+              style={{
+                backgroundColor: 'var(--bg-section-alt)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <button
+                type="button"
+                role="tab"
+                id="dev-tab-works"
+                aria-selected={activeTab === 'works'}
+                aria-controls="dev-panel-works"
+                onClick={() => {
+                  setActiveTab('works');
+                  setVisibilityError(null);
+                  setVisibilitySuccess(null);
                 }}
+                className="px-4 min-h-[40px] rounded-xl type-caption font-semibold transition-colors cursor-pointer"
+                style={
+                  activeTab === 'works'
+                    ? {
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-text)',
+                        border: '1px solid var(--accent-border)',
+                      }
+                    : {
+                        backgroundColor: 'transparent',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid transparent',
+                      }
+                }
               >
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                <span>{managerError}</span>
-              </div>
-            )}
-
-            {managerSuccess && (
-              <div
-                role="status"
-                className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
-                style={{
-                  backgroundColor: 'var(--accent-soft)',
-                  border: '1px solid var(--accent-border)',
-                  color: 'var(--accent-text)',
+                Portfolio Works
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="dev-tab-visibility"
+                aria-selected={activeTab === 'visibility'}
+                aria-controls="dev-panel-visibility"
+                onClick={() => {
+                  setActiveTab('visibility');
+                  setManagerError(null);
+                  setManagerSuccess(null);
                 }}
+                className="px-4 min-h-[40px] rounded-xl type-caption font-semibold transition-colors cursor-pointer"
+                style={
+                  activeTab === 'visibility'
+                    ? {
+                        backgroundColor: 'var(--accent-soft)',
+                        color: 'var(--accent-text)',
+                        border: '1px solid var(--accent-border)',
+                      }
+                    : {
+                        backgroundColor: 'transparent',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid transparent',
+                      }
+                }
               >
-                <Check className="w-4 h-4 shrink-0" />
-                <span>{managerSuccess}</span>
-              </div>
-            )}
+                Visibility
+              </button>
+            </div>
 
-            {editorMode === 'list' ? (
+            {activeTab === 'visibility' ? (
+              <div
+                id="dev-panel-visibility"
+                role="tabpanel"
+                aria-labelledby="dev-tab-visibility"
+                className="space-y-4"
+              >
+                <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
+                  Show or hide sections and form fields across EN and ID on all devices. Hiding an
+                  item keeps all content intact and applies immediately without redeploying.
+                </p>
+
+                {visibilityError && (
+                  <div
+                    role="alert"
+                    className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
+                    style={{
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      color: '#fca5a5',
+                    }}
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{visibilityError}</span>
+                  </div>
+                )}
+
+                {visibilitySuccess && (
+                  <div
+                    role="status"
+                    className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      border: '1px solid var(--accent-border)',
+                      color: 'var(--accent-text)',
+                    }}
+                  >
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{visibilitySuccess}</span>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {VISIBILITY_ITEMS.map((item) => {
+                    const isShown = visibility[item.key];
+                    const isSaving = savingVisibilityKey === item.key;
+                    const switchDisabled =
+                      savingVisibilityKey !== null || session.firestoreEnabled === false;
+
+                    return (
+                      <div
+                        key={item.key}
+                        className="p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          border: '1px solid var(--border-subtle)',
+                        }}
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div
+                            className="type-body font-bold"
+                            style={{ color: 'var(--text-primary)' }}
+                          >
+                            {item.label}
+                          </div>
+                          <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
+                            {item.description}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                          <span
+                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide tabular-nums"
+                            style={
+                              isSaving
+                                ? {
+                                    backgroundColor: 'var(--bg-section-alt)',
+                                    color: 'var(--text-secondary)',
+                                    border: '1px solid var(--border-subtle)',
+                                  }
+                                : isShown
+                                  ? {
+                                      backgroundColor: 'var(--accent-soft)',
+                                      color: 'var(--accent-text)',
+                                      border: '1px solid var(--accent-border)',
+                                    }
+                                  : {
+                                      backgroundColor: 'var(--bg-section-alt)',
+                                      color: 'var(--text-secondary)',
+                                      border: '1px solid var(--border-subtle)',
+                                    }
+                            }
+                          >
+                            {isSaving && <Loader2 className="w-3 h-3 animate-spin" />}
+                            <span>{isSaving ? 'Saving…' : isShown ? 'Shown' : 'Hidden'}</span>
+                          </span>
+
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={isShown}
+                            aria-label={`${item.label} — ${isShown ? 'Shown' : 'Hidden'}`}
+                            disabled={switchDisabled}
+                            onClick={() => void handleToggleVisibility(item.key)}
+                            className="relative inline-flex items-center w-[54px] h-[30px] rounded-full p-1 transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed shrink-0"
+                            style={{
+                              backgroundColor: isShown
+                                ? 'var(--accent-bg)'
+                                : 'var(--bg-section-alt)',
+                              border: isShown
+                                ? '1px solid var(--accent-border)'
+                                : '1px solid var(--border-strong)',
+                            }}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-[20px] h-[20px] rounded-full transition-transform duration-200 shadow-sm"
+                              style={{
+                                transform: isShown ? 'translateX(24px)' : 'translateX(0px)',
+                                backgroundColor: isShown
+                                  ? 'var(--accent-on-bg)'
+                                  : 'var(--text-secondary)',
+                              }}
+                            />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div
+                id="dev-panel-works"
+                role="tabpanel"
+                aria-labelledby="dev-tab-works"
+                className="space-y-5"
+              >
+                {managerError && (
+                  <div
+                    role="alert"
+                    className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
+                    style={{
+                      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                      border: '1px solid rgba(239, 68, 68, 0.4)',
+                      color: '#fca5a5',
+                    }}
+                  >
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{managerError}</span>
+                  </div>
+                )}
+
+                {managerSuccess && (
+                  <div
+                    role="status"
+                    className="p-3.5 rounded-xl flex items-center gap-2.5 type-caption"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      border: '1px solid var(--accent-border)',
+                      color: 'var(--accent-text)',
+                    }}
+                  >
+                    <Check className="w-4 h-4 shrink-0" />
+                    <span>{managerSuccess}</span>
+                  </div>
+                )}
+
+                {editorMode === 'list' ? (
               <div className="space-y-4">
                 {works.length === 0 ? (
                   <div
@@ -1624,6 +1907,8 @@ export function DeveloperModal({
                 </div>
 
               </form>
+                )}
+              </div>
             )}
           </div>
         )}

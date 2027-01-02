@@ -109,12 +109,41 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "SiteVisibilitySettings": {
+      "title": "SiteVisibilitySettings",
+      "description": "Global site visibility toggles stored in settings/visibility. Public visitors may only read; mutations execute exclusively on server-side routes using firebase-admin after verifying the developer httpOnly session.",
+      "type": "object",
+      "properties": {
+        "services": {
+          "type": "boolean",
+          "description": "Whether the Services section and links to it are visible"
+        },
+        "process": {
+          "type": "boolean",
+          "description": "Whether the Process section and links to it are visible"
+        },
+        "estimatedBudget": {
+          "type": "boolean",
+          "description": "Whether the Estimated Budget field in the contact form is shown"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp"
+        }
+      },
+      "required": ["services", "process", "estimatedBudget"]
     }
   },
   "firestore": {
     "/works/{workId}": {
       "schema": { "$ref": "#/entities/PortfolioWork" },
       "description": "Portfolio works collection. Public clients have read-only access to published documents; all mutations run exclusively on the server via firebase-admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteVisibilitySettings" },
+      "description": "Site configuration collection containing the visibility document (settings/visibility). Public clients have read-only get access to settings/visibility; all writes run exclusively on the server via firebase-admin."
     }
   }
 }

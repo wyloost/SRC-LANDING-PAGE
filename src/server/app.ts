@@ -22,6 +22,20 @@ const MAX_LOGIN_ATTEMPTS = 5;
 const ALLOWED_CATEGORIES = ['Branding', 'Packaging', 'Logo Design', 'Digital Art'] as const;
 const ALLOWED_STATUSES = ['published', 'draft'] as const;
 const CLOUDINARY_FOLDER = 'shakdsgn-works';
+const VISIBILITY_COLLECTION = 'settings';
+const VISIBILITY_DOC_ID = 'visibility';
+
+interface VisibilitySettings {
+  services: boolean;
+  process: boolean;
+  estimatedBudget: boolean;
+}
+
+const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
+  services: true,
+  process: true,
+  estimatedBudget: true,
+};
 
 function resolveSessionSecret(): string {
   const explicit = (process.env.DEV_SESSION_SECRET || '').trim();
@@ -559,6 +573,70 @@ async function fetchPublishedWorksViaRest(): Promise<Array<Record<string, unknow
     .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
 }
 
+function normalizeVisibilityDoc(raw: Record<string, unknown> | undefined): VisibilitySettings {
+  if (!raw) return { ...DEFAULT_VISIBILITY_SETTINGS };
+  return {
+    services: typeof raw.services === 'boolean' ? raw.services : true,
+    process: typeof raw.process === 'boolean' ? raw.process : true,
+    estimatedBudget: typeof raw.estimatedBudget === 'boolean' ? raw.estimatedBudget : true,
+  };
+}
+
+function validateVisibilityPayload(body: unknown): {
+  data?: VisibilitySettings;
+  error?: string;
+} {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: 'Invalid visibility settings payload.' };
+  }
+  const obj = body as Record<string, unknown>;
+  const allowedKeys = new Set(['services', 'process', 'estimatedBudget']);
+  for (const key of Object.keys(obj)) {
+    if (!allowedKeys.has(key)) {
+      return { error: `Unknown visibility setting field: ${key}.` };
+    }
+  }
+  if (
+    typeof obj.services !== 'boolean' ||
+    typeof obj.process !== 'boolean' ||
+    typeof obj.estimatedBudget !== 'boolean'
+  ) {
+    return {
+      error: 'Visibility fields (services, process, estimatedBudget) must all be booleans.',
+    };
+  }
+  return {
+    data: {
+      services: obj.services,
+      process: obj.process,
+      estimatedBudget: obj.estimatedBudget,
+    },
+  };
+}
+
+async function fetchVisibilityViaRest(): Promise<VisibilitySettings> {
+  const dbId = firebaseConfig.firestoreDatabaseId || '(default)';
+  const docUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${encodeURIComponent(dbId)}/documents/${VISIBILITY_COLLECTION}/${VISIBILITY_DOC_ID}`;
+  const resp = await fetch(docUrl, { method: 'GET' });
+  if (resp.status === 404) {
+    return { ...DEFAULT_VISIBILITY_SETTINGS };
+  }
+  if (!resp.ok) {
+    const errBody = await resp.text();
+    throw new Error(`Firestore REST get visibility failed (${resp.status}): ${errBody}`);
+  }
+  const doc = (await resp.json()) as {
+    fields?: Record<string, { booleanValue?: boolean }>;
+  };
+  const f = doc.fields || {};
+  return {
+    services: typeof f.services?.booleanValue === 'boolean' ? f.services.booleanValue : true,
+    process: typeof f.process?.booleanValue === 'boolean' ? f.process.booleanValue : true,
+    estimatedBudget:
+      typeof f.estimatedBudget?.booleanValue === 'boolean' ? f.estimatedBudget.booleanValue : true,
+  };
+}
+
 function formatFirestoreAdminError(
   error: unknown,
   fallbackMessage: string
@@ -1057,6 +1135,77 @@ export function createApiApp(): express.Express {
     } catch (error) {
       console.error('Delete work error:', error);
       const formatted = formatFirestoreAdminError(error, 'Failed to delete portfolio work.');
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Read global section & form visibility settings (public read-only, defaults all true)
+  app.get('/api/settings/visibility', async (_req, res) => {
+    const { adminDb } = getFirebaseAdminState();
+    try {
+      res.setHeader('Cache-Control', 'no-store');
+      if (!adminDb) {
+        const visibility = await fetchVisibilityViaRest();
+        res.json({ visibility });
+        return;
+      }
+      const snap = await adminDb
+        .collection(VISIBILITY_COLLECTION)
+        .doc(VISIBILITY_DOC_ID)
+        .get();
+      const visibility = snap.exists
+        ? normalizeVisibilityDoc(snap.data())
+        : { ...DEFAULT_VISIBILITY_SETTINGS };
+      res.json({ visibility });
+    } catch (error) {
+      console.error('Failed to fetch visibility settings:', error);
+      const formatted = formatFirestoreAdminError(
+        error,
+        'Unable to load visibility settings from database.'
+      );
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Update global section & form visibility settings (firebase-admin + httpOnly developer session)
+  app.put('/api/settings/visibility', requireSameOrigin, requireDevSession, async (req, res) => {
+    const { adminDb, error: firestoreError } = getFirebaseAdminState();
+    if (!adminDb) {
+      res.status(503).json({
+        error: firestoreError || 'FIREBASE_SERVICE_ACCOUNT is not configured.',
+      });
+      return;
+    }
+
+    const validated = validateVisibilityPayload(req.body);
+    if (!validated.data) {
+      res.status(400).json({ error: validated.error || 'Invalid visibility settings payload.' });
+      return;
+    }
+
+    try {
+      const docRef = adminDb.collection(VISIBILITY_COLLECTION).doc(VISIBILITY_DOC_ID);
+      await docRef.set(
+        {
+          services: validated.data.services,
+          process: validated.data.process,
+          estimatedBudget: validated.data.estimatedBudget,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+      const updatedSnap = await docRef.get();
+      const visibility = updatedSnap.exists
+        ? normalizeVisibilityDoc(updatedSnap.data())
+        : validated.data;
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ visibility });
+    } catch (error) {
+      console.error('Update visibility settings error:', error);
+      const formatted = formatFirestoreAdminError(
+        error,
+        'Failed to save visibility settings.'
+      );
       res.status(formatted.status).json({ error: formatted.message });
     }
   });
