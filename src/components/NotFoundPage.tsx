@@ -5,7 +5,7 @@ import { GlowButton, GlowCard } from './GlowCard';
 
 interface NotFoundPageProps {
   onGoHome: () => void;
-  onExploreProjects: () => void;
+  onExploreProjects?: () => void;
 }
 
 export function NotFoundPage({ onGoHome, onExploreProjects }: NotFoundPageProps) {
@@ -64,19 +64,21 @@ export function NotFoundPage({ onGoHome, onExploreProjects }: NotFoundPageProps)
               <span>{t('errors.notFoundHomeCta')}</span>
             </GlowButton>
 
-            <GlowButton
-              type="button"
-              onClick={onExploreProjects}
-              className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-full type-button"
-              style={{
-                backgroundColor: 'var(--bg-section-alt)',
-                color: 'var(--text-primary)',
-                border: '1px solid var(--border-strong)',
-              }}
-            >
-              <span>{t('errors.notFoundProjectsCta')}</span>
-              <ArrowRight className="w-4 h-4" />
-            </GlowButton>
+            {onExploreProjects && (
+              <GlowButton
+                type="button"
+                onClick={onExploreProjects}
+                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 rounded-full type-button"
+                style={{
+                  backgroundColor: 'var(--bg-section-alt)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-strong)',
+                }}
+              >
+                <span>{t('errors.notFoundProjectsCta')}</span>
+                <ArrowRight className="w-4 h-4" />
+              </GlowButton>
+            )}
           </div>
         </GlowCard>
       </div>

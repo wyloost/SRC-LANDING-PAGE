@@ -28,12 +28,14 @@ const VISIBILITY_DOC_ID = 'visibility';
 interface VisibilitySettings {
   services: boolean;
   process: boolean;
+  projects: boolean;
   estimatedBudget: boolean;
 }
 
 const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
   services: true,
   process: true,
+  projects: true,
   estimatedBudget: true,
 };
 
@@ -569,7 +571,7 @@ async function fetchPublishedWorksViaRest(): Promise<Array<Record<string, unknow
 
   return results
     .map((row) => (row.document ? decodeRestWork(row.document) : null))
-    .filter((w): w is Record<string, unknown> => w !== null)
+    .filter((w): w is Record<string, unknown> => w !== null && w.status === 'published')
     .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
 }
 
@@ -578,6 +580,7 @@ function normalizeVisibilityDoc(raw: Record<string, unknown> | undefined): Visib
   return {
     services: typeof raw.services === 'boolean' ? raw.services : true,
     process: typeof raw.process === 'boolean' ? raw.process : true,
+    projects: typeof raw.projects === 'boolean' ? raw.projects : true,
     estimatedBudget: typeof raw.estimatedBudget === 'boolean' ? raw.estimatedBudget : true,
   };
 }
@@ -590,7 +593,7 @@ function validateVisibilityPayload(body: unknown): {
     return { error: 'Invalid visibility settings payload.' };
   }
   const obj = body as Record<string, unknown>;
-  const allowedKeys = new Set(['services', 'process', 'estimatedBudget']);
+  const allowedKeys = new Set(['services', 'process', 'projects', 'estimatedBudget']);
   for (const key of Object.keys(obj)) {
     if (!allowedKeys.has(key)) {
       return { error: `Unknown visibility setting field: ${key}.` };
@@ -599,16 +602,18 @@ function validateVisibilityPayload(body: unknown): {
   if (
     typeof obj.services !== 'boolean' ||
     typeof obj.process !== 'boolean' ||
+    typeof obj.projects !== 'boolean' ||
     typeof obj.estimatedBudget !== 'boolean'
   ) {
     return {
-      error: 'Visibility fields (services, process, estimatedBudget) must all be booleans.',
+      error: 'Visibility fields (services, process, projects, estimatedBudget) must all be booleans.',
     };
   }
   return {
     data: {
       services: obj.services,
       process: obj.process,
+      projects: obj.projects,
       estimatedBudget: obj.estimatedBudget,
     },
   };
@@ -632,6 +637,7 @@ async function fetchVisibilityViaRest(): Promise<VisibilitySettings> {
   return {
     services: typeof f.services?.booleanValue === 'boolean' ? f.services.booleanValue : true,
     process: typeof f.process?.booleanValue === 'boolean' ? f.process.booleanValue : true,
+    projects: typeof f.projects?.booleanValue === 'boolean' ? f.projects.booleanValue : true,
     estimatedBudget:
       typeof f.estimatedBudget?.booleanValue === 'boolean' ? f.estimatedBudget.booleanValue : true,
   };
@@ -962,6 +968,7 @@ export function createApiApp(): express.Express {
         .get();
       const works = snapshot.docs
         .map(snapshotToManagedWork)
+        .filter((w) => w.status === 'published')
         .sort((a, b) => Number(a.sortOrder ?? 0) - Number(b.sortOrder ?? 0));
       res.json({ works, adminView: false });
     } catch (error) {
@@ -1189,6 +1196,7 @@ export function createApiApp(): express.Express {
         {
           services: validated.data.services,
           process: validated.data.process,
+          projects: validated.data.projects,
           estimatedBudget: validated.data.estimatedBudget,
           updatedAt: FieldValue.serverTimestamp(),
         },

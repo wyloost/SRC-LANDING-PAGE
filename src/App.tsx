@@ -247,15 +247,27 @@ export default function App() {
   const [dbWorks, setDbWorks] = useState<ManagedWork[]>([]);
   const [dbFetchOk, setDbFetchOk] = useState(false);
   const [dbIsAdminView, setDbIsAdminView] = useState(false);
+  const [worksLoaded, setWorksLoaded] = useState(false);
   const [visibility, setVisibility] = useState<VisibilitySettings>(DEFAULT_VISIBILITY_SETTINGS);
   const [visibilityLoaded, setVisibilityLoaded] = useState(false);
 
+  const publishedDbProjects = dbWorks
+    .filter((w) => w.status === 'published')
+    .map((w) => workToLocalizedProject(w, locale));
+
+  const projects =
+    dbFetchOk || dbIsAdminView || dbWorks.length > 0 ? publishedDbProjects : staticProjects;
+
+  const hasVisibleWorks = projects.length > 0;
   const showServices = visibilityLoaded && visibility.services;
+  const showProjects =
+    visibilityLoaded && worksLoaded && visibility.projects && hasVisibleWorks;
   const showProcess = visibilityLoaded && visibility.process;
   const showEstimatedBudget = visibilityLoaded && visibility.estimatedBudget;
 
   const visibleNavItems = NAV_ITEMS.filter((item) => {
     if (item.id === 'services') return showServices;
+    if (item.id === 'projects') return showProjects;
     if (item.id === 'process') return showProcess;
     return true;
   });
@@ -282,16 +294,10 @@ export default function App() {
     }
   }, [selectedProjectId]);
 
-  const publishedDbProjects = dbWorks
-    .filter((w) => w.status === 'published')
-    .map((w) => workToLocalizedProject(w, locale));
-
-  const projects =
-    dbFetchOk || dbIsAdminView || dbWorks.length > 0 ? publishedDbProjects : staticProjects;
-
-  const selectedProject = selectedProjectId
-    ? projects.find((p) => p.id === selectedProjectId) ?? null
-    : null;
+  const selectedProject =
+    showProjects && selectedProjectId
+      ? projects.find((p) => p.id === selectedProjectId) ?? null
+      : null;
 
   const [heroImgSrc, setHeroImgSrc] = useState<string>(
     DESIGNER_PROFILE.portrait || PORTFOLIO_IMAGES.portraitAsset.fallback
@@ -306,6 +312,8 @@ export default function App() {
       setDbFetchOk(true);
     } catch {
       // Keep fallback/current works if database read is unavailable
+    } finally {
+      setWorksLoaded(true);
     }
   }, []);
 
@@ -519,11 +527,16 @@ export default function App() {
 
   // Scroll to matching section when landing directly on /about, /id/about, or #hash
   useEffect(() => {
-    if (typeof window === 'undefined' || route.isNotFound || !visibilityLoaded) return;
+    if (typeof window === 'undefined' || route.isNotFound || !visibilityLoaded || !worksLoaded) return;
     const hashTarget = window.location.hash.replace(/^#/, '');
     const targetId = route.sectionId || hashTarget;
     if (!targetId) return;
-    if ((targetId === 'services' && !showServices) || (targetId === 'process' && !showProcess)) {
+    if (
+      (targetId === 'services' && !showServices) ||
+      (targetId === 'projects' && !showProjects) ||
+      (targetId === 'process' && !showProcess) ||
+      (targetId === 'pricing' && !showEstimatedBudget)
+    ) {
       return;
     }
     const timer = window.setTimeout(() => {
@@ -534,7 +547,16 @@ export default function App() {
       }
     }, 60);
     return () => window.clearTimeout(timer);
-  }, [route.sectionId, route.isNotFound, visibilityLoaded, showServices, showProcess]);
+  }, [
+    route.sectionId,
+    route.isNotFound,
+    visibilityLoaded,
+    worksLoaded,
+    showServices,
+    showProjects,
+    showProcess,
+    showEstimatedBudget,
+  ]);
 
   const handleSwitchLocale = (nextLocale: Locale) => {
     if (typeof window === 'undefined' || nextLocale === route.locale) return;
@@ -626,11 +648,16 @@ export default function App() {
   // Track active section in navbar via IntersectionObserver
   useEffect(() => {
     if (typeof window === 'undefined' || route.isNotFound) return;
-    if ((activeSection === 'services' && !showServices) || (activeSection === 'process' && !showProcess)) {
+    if (
+      (activeSection === 'services' && !showServices) ||
+      (activeSection === 'projects' && !showProjects) ||
+      (activeSection === 'process' && !showProcess)
+    ) {
       setActiveSection('about');
     }
     const sectionIds = NAV_ITEMS.filter((item) => {
       if (item.id === 'services') return showServices;
+      if (item.id === 'projects') return showProjects;
       if (item.id === 'process') return showProcess;
       return true;
     }).map((item) => item.id);
@@ -654,7 +681,7 @@ export default function App() {
 
     elements.forEach((el) => observer.observe(el));
     return () => observer.disconnect();
-  }, [route.isNotFound, showServices, showProcess, activeSection]);
+  }, [route.isNotFound, showServices, showProjects, showProcess, activeSection]);
 
   const handleHeroImgError = () => {
     const fallbacks = [
@@ -692,12 +719,18 @@ export default function App() {
     pricingPackages[1]?.budgetOption ||
     '';
 
-  const categories = ['All', 'Branding', 'Logo Design', 'Packaging', 'Digital Art'] as const;
+  const allCategories = ['All', 'Branding', 'Logo Design', 'Packaging', 'Digital Art'] as const;
+  const categories = allCategories.filter(
+    (cat) => cat === 'All' || projects.some((p) => p.category === cat)
+  );
+  const effectiveCategory = categories.includes(activeCategory as (typeof categories)[number])
+    ? activeCategory
+    : 'All';
 
   const filteredProjects =
-    activeCategory === 'All'
+    effectiveCategory === 'All'
       ? projects
-      : projects.filter((p) => p.category === activeCategory);
+      : projects.filter((p) => p.category === effectiveCategory);
 
   const markCopied = () => {
     if (copyTimerRef.current !== null) {
@@ -760,27 +793,26 @@ export default function App() {
   };
 
   const constructWhatsAppUrl = () => {
-    const messageText = showEstimatedBudget
-      ? t('contact.whatsappPrefill', {
-          designer: profile.name,
-          client: formState.name || t('contact.whatsappFallbackClient'),
-          service: selectedServiceLabel,
-          budget: selectedBudgetLabel,
-          details: formState.message || t('contact.whatsappFallbackDetails'),
-        })
-      : t('contact.whatsappPrefillNoBudget', {
-          designer: profile.name,
-          client: formState.name || t('contact.whatsappFallbackClient'),
-          service: selectedServiceLabel,
-          details: formState.message || t('contact.whatsappFallbackDetails'),
-        });
-    const text = encodeURIComponent(messageText);
+    const text = encodeURIComponent(
+      t('contact.whatsappPrefill', {
+        designer: profile.name,
+        client: formState.name || t('contact.whatsappFallbackClient'),
+        service: selectedServiceLabel,
+        budget: selectedBudgetLabel,
+        details: formState.message || t('contact.whatsappFallbackDetails'),
+      })
+    );
     const cleanNumber = profile.whatsappNumber.replace(/[^0-9]/g, '');
     return `https://wa.me/${cleanNumber}?text=${text}`;
   };
 
   const scrollToSection = (id: string) => {
-    if ((id === 'services' && !showServices) || (id === 'process' && !showProcess)) {
+    if (
+      (id === 'services' && !showServices) ||
+      (id === 'projects' && !showProjects) ||
+      (id === 'process' && !showProcess) ||
+      (id === 'pricing' && !showEstimatedBudget)
+    ) {
       return;
     }
     const hadOverlay = mobileMenuOpen || Boolean(selectedProjectId) || Boolean(viewerState);
@@ -1031,7 +1063,7 @@ export default function App() {
         {route.isNotFound ? (
           <NotFoundPage
             onGoHome={() => scrollToSection('hero')}
-            onExploreProjects={() => scrollToSection('projects')}
+            onExploreProjects={showProjects ? () => scrollToSection('projects') : undefined}
           />
         ) : (
         <>
@@ -1121,28 +1153,38 @@ export default function App() {
                     className="hero-fade-up mt-7 flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5"
                     style={{ animationDelay: '340ms' }}
                   >
-                    <GlowButton
-                      type="button"
-                      onClick={() => scrollToSection('projects')}
-                      className="inline-flex items-center justify-center gap-2.5 px-7 min-h-[50px] rounded-full type-button whitespace-nowrap"
-                      style={{
-                        backgroundColor: 'var(--accent-bg)',
-                        color: 'var(--accent-on-bg)',
-                        border: '1px solid var(--accent-border)',
-                      }}
-                    >
-                      <span>{t('hero.ctaPrimary')}</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </GlowButton>
+                    {showProjects && (
+                      <GlowButton
+                        type="button"
+                        onClick={() => scrollToSection('projects')}
+                        className="inline-flex items-center justify-center gap-2.5 px-7 min-h-[50px] rounded-full type-button whitespace-nowrap"
+                        style={{
+                          backgroundColor: 'var(--accent-bg)',
+                          color: 'var(--accent-on-bg)',
+                          border: '1px solid var(--accent-border)',
+                        }}
+                      >
+                        <span>{t('hero.ctaPrimary')}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </GlowButton>
+                    )}
                     <GlowButton
                       type="button"
                       onClick={() => scrollToSection('contact')}
                       className="inline-flex items-center justify-center px-7 min-h-[50px] rounded-full type-button whitespace-nowrap"
-                      style={{
-                        backgroundColor: 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--border-strong)',
-                      }}
+                      style={
+                        showProjects
+                          ? {
+                              backgroundColor: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
+                              border: '1px solid var(--border-strong)',
+                            }
+                          : {
+                              backgroundColor: 'var(--accent-bg)',
+                              color: 'var(--accent-on-bg)',
+                              border: '1px solid var(--accent-border)',
+                            }
+                      }
                     >
                       {t('hero.ctaSecondary')}
                     </GlowButton>
@@ -1315,7 +1357,6 @@ export default function App() {
           style={{
             backgroundColor: 'var(--bg-section-alt)',
             color: 'var(--text-primary)',
-            borderBottom: showServices ? '1px solid var(--border-subtle)' : 'none',
           }}
         >
           <div className="site-container">
@@ -1443,7 +1484,9 @@ export default function App() {
                       : stat.icon === 'layers'
                         ? Layers
                         : Award;
-                  const isTargetVisible = stat.targetSection !== 'process' || showProcess;
+                  const isTargetVisible =
+                    (stat.targetSection !== 'process' || showProcess) &&
+                    (stat.targetSection !== 'projects' || showProjects);
 
                   return (
                     <Reveal key={stat.icon} delayMs={120 + idx * 70}>
@@ -1545,6 +1588,7 @@ export default function App() {
             style={{
               backgroundColor: 'var(--bg-page)',
               color: 'var(--text-primary)',
+              borderTop: '1px solid var(--border-subtle)',
             }}
           >
             <div className="site-container">
@@ -1586,16 +1630,16 @@ export default function App() {
         )}
 
         {/* 6. SELECTED PROJECTS */}
-        <section
-          id="projects"
-          className="section-space theme-surface"
-          style={{
-            backgroundColor: 'var(--bg-section-alt)',
-            color: 'var(--text-primary)',
-            borderTop: '1px solid var(--border-subtle)',
-            borderBottom: '1px solid var(--border-subtle)',
-          }}
-        >
+        {showProjects && (
+          <section
+            id="projects"
+            className="section-space theme-surface"
+            style={{
+              backgroundColor: 'var(--bg-section-alt)',
+              color: 'var(--text-primary)',
+              borderTop: '1px solid var(--border-subtle)',
+            }}
+          >
           <div className="site-container">
             <Reveal>
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
@@ -1631,7 +1675,7 @@ export default function App() {
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               {categories.map((cat) => {
-                const isActive = activeCategory === cat;
+                const isActive = effectiveCategory === cat;
                 return (
                   <GlowButton
                     key={cat}
@@ -1740,8 +1784,9 @@ export default function App() {
                 </Reveal>
               ))}
             </div>
-          </div>
-        </section>
+              </div>
+            </section>
+        )}
 
         {/* 7. DESIGN PROCESS */}
         {showProcess && (
@@ -1751,6 +1796,7 @@ export default function App() {
             style={{
               backgroundColor: 'var(--bg-page)',
               color: 'var(--text-primary)',
+              borderTop: '1px solid var(--border-subtle)',
             }}
           >
             <div className="site-container">
@@ -1849,16 +1895,17 @@ export default function App() {
 
         {/* 8. PRICING & CONTACT SECTION */}
         <section
-          id="pricing"
+          id={showEstimatedBudget ? 'pricing' : undefined}
           className="section-space theme-surface"
           style={{
             backgroundColor: 'var(--bg-section-alt)',
             color: 'var(--text-primary)',
-            borderTop: showProcess ? '1px solid var(--border-subtle)' : 'none',
+            borderTop: '1px solid var(--border-subtle)',
           }}
         >
           <div className="site-container">
             {/* Estimated Budget / Brand Design Packages */}
+            {showEstimatedBudget && (
             <Reveal>
               <div className="mb-16 lg:mb-20">
                 <div className="text-center max-w-2xl mx-auto mb-10 lg:mb-12">
@@ -2008,6 +2055,7 @@ export default function App() {
                 </div>
               </div>
             </Reveal>
+            )}
 
             <div id="contact" className="scroll-mt-24">
               <Reveal>
@@ -2371,13 +2419,7 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div
-                        className={
-                          showEstimatedBudget
-                            ? 'grid grid-cols-1 sm:grid-cols-2 gap-6'
-                            : 'grid grid-cols-1 gap-6'
-                        }
-                      >
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                         {/* Primary Service */}
                         <div>
                           <label
@@ -2402,32 +2444,30 @@ export default function App() {
                         </div>
 
                         {/* Budget Tier */}
-                        {showEstimatedBudget && (
-                          <div>
-                            <label
-                              htmlFor="budget"
-                              className="block type-label uppercase mb-2"
-                              style={{ color: 'var(--text-secondary)' }}
-                            >
-                              {t('contact.labelBudget')}
-                            </label>
-                            <CustomSelect
-                              id="budget"
-                              name="budget"
-                              value={formState.budgetId}
-                              onChange={(val) =>
-                                setFormState({
-                                  ...formState,
-                                  budgetId: val as 'starter' | 'growth' | 'premium',
-                                })
-                              }
-                              options={pricingPackages.map((pkg) => ({
-                                value: pkg.id,
-                                label: pkg.budgetOption,
-                              }))}
-                            />
-                          </div>
-                        )}
+                        <div>
+                          <label
+                            htmlFor="budget"
+                            className="block type-label uppercase mb-2"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {t('contact.labelBudget')}
+                          </label>
+                          <CustomSelect
+                            id="budget"
+                            name="budget"
+                            value={formState.budgetId}
+                            onChange={(val) =>
+                              setFormState({
+                                ...formState,
+                                budgetId: val as 'starter' | 'growth' | 'premium',
+                              })
+                            }
+                            options={pricingPackages.map((pkg) => ({
+                              value: pkg.id,
+                              label: pkg.budgetOption,
+                            }))}
+                          />
+                        </div>
                       </div>
 
                       {/* Message */}

@@ -123,9 +123,13 @@
           "type": "boolean",
           "description": "Whether the Process section and links to it are visible"
         },
+        "projects": {
+          "type": "boolean",
+          "description": "Whether the Projects section, navbar/drawer/footer links, and Explore My Work button are visible"
+        },
         "estimatedBudget": {
           "type": "boolean",
-          "description": "Whether the Estimated Budget field in the contact form is shown"
+          "description": "Whether the Estimated Budget (Transparent Brand Design Packages) pricing section is shown"
         },
         "updatedAt": {
           "type": "string",
@@ -133,7 +137,7 @@
           "description": "Server last-updated timestamp"
         }
       },
-      "required": ["services", "process", "estimatedBudget"]
+      "required": ["services", "process", "projects", "estimatedBudget"]
     }
   },
   "firestore": {

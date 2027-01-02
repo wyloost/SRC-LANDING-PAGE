@@ -60,12 +60,14 @@ export interface DevSessionState {
 export interface VisibilitySettings {
   services: boolean;
   process: boolean;
+  projects: boolean;
   estimatedBudget: boolean;
 }
 
 export const DEFAULT_VISIBILITY_SETTINGS: VisibilitySettings = {
   services: true,
   process: true,
+  projects: true,
   estimatedBudget: true,
 };
 
@@ -293,6 +295,7 @@ function normalizeVisibilityResponse(raw: unknown): VisibilitySettings {
   return {
     services: typeof v.services === 'boolean' ? v.services : true,
     process: typeof v.process === 'boolean' ? v.process : true,
+    projects: typeof v.projects === 'boolean' ? v.projects : true,
     estimatedBudget: typeof v.estimatedBudget === 'boolean' ? v.estimatedBudget : true,
   };
 }

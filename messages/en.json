@@ -144,7 +144,6 @@
     "successWhatsAppCta": "Open Pre-filled WhatsApp Chat",
     "sendAnother": "Send another inquiry",
     "whatsappPrefill": "Hello {{designer}}! My name is {{client}}. I am interested in {{service}} (Budget: {{budget}}). Details: {{details}}",
-    "whatsappPrefillNoBudget": "Hello {{designer}}! My name is {{client}}. I am interested in {{service}}. Details: {{details}}",
     "whatsappFallbackClient": "a client",
     "whatsappFallbackDetails": "Looking to discuss a new project."
   },

@@ -177,21 +177,27 @@ const VISIBILITY_ITEMS: Array<{
 }> = [
   {
     key: 'services',
-    label: 'Services section',
+    label: 'Services',
     description:
       'Controls visibility of the Services section, navbar/drawer/footer links, and buttons scrolling to it.',
   },
   {
+    key: 'projects',
+    label: 'Projects',
+    description:
+      'Controls visibility of the Projects section, navbar/drawer/footer links, and "Explore My Work" button. Automatically hidden when every work is Hidden.',
+  },
+  {
     key: 'process',
-    label: 'Process section',
+    label: 'Process',
     description:
       'Controls visibility of the Process section, navbar/drawer/footer links, and buttons scrolling to it.',
   },
   {
     key: 'estimatedBudget',
-    label: 'Estimated Budget field in the contact form',
+    label: 'Estimated Budget',
     description:
-      'Controls whether the Estimated Budget selector appears in the contact form and WhatsApp brief.',
+      'Controls the "Transparent Brand Design Packages" pricing section (Starter, Growth, and Premium cards).',
   },
 ];
 
@@ -1197,8 +1203,8 @@ export function DeveloperModal({
                 className="space-y-4"
               >
                 <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
-                  Show or hide sections and form fields across EN and ID on all devices. Hiding an
-                  item keeps all content intact and applies immediately without redeploying.
+                  Show or hide page sections across EN and ID on all devices. Hiding a section keeps
+                  all content intact and applies immediately without redeploying.
                 </p>
 
                 {visibilityError && (
@@ -1237,6 +1243,10 @@ export function DeveloperModal({
                     const isSaving = savingVisibilityKey === item.key;
                     const switchDisabled =
                       savingVisibilityKey !== null || session.firestoreEnabled === false;
+                    const projectsAutoHidden =
+                      item.key === 'projects' &&
+                      isShown &&
+                      !works.some((w) => w.status === 'published');
 
                     return (
                       <div
@@ -1257,6 +1267,14 @@ export function DeveloperModal({
                           <p className="type-caption" style={{ color: 'var(--text-secondary)' }}>
                             {item.description}
                           </p>
+                          {projectsAutoHidden && (
+                            <p
+                              className="type-caption font-medium pt-0.5"
+                              style={{ color: 'var(--accent-text)' }}
+                            >
+                              Currently auto-hidden on the public site because every portfolio work is Hidden.
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
@@ -1378,104 +1396,126 @@ export function DeveloperModal({
                   </div>
                 ) : (
                   <div className="space-y-3">
-                    {works.map((work, index) => (
-                      <div
-                        key={work.id}
-                        className="p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          border: '1px solid var(--border-subtle)',
-                        }}
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <img
-                            src={work.thumbnail}
-                            alt={work.titleEn}
-                            className="w-16 h-12 rounded-xl object-cover shrink-0"
-                            style={{ backgroundColor: 'var(--bg-section-alt)' }}
-                          />
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className="type-body font-bold truncate"
-                                style={{ color: 'var(--text-primary)' }}
+                    {works.map((work, index) => {
+                      const isHidden = work.status !== 'published';
+                      return (
+                        <div
+                          key={work.id}
+                          className="p-3.5 sm:p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors"
+                          style={{
+                            backgroundColor: isHidden ? 'var(--bg-section-alt)' : 'var(--bg-surface)',
+                            border: '1px solid var(--border-subtle)',
+                          }}
+                        >
+                          <div
+                            className={`flex items-center gap-3.5 min-w-0 transition-opacity ${
+                              isHidden ? 'opacity-55' : ''
+                            }`}
+                          >
+                            <img
+                              src={work.thumbnail}
+                              alt={work.titleEn}
+                              className="w-16 h-12 rounded-xl object-cover shrink-0"
+                              style={{ backgroundColor: 'var(--bg-section-alt)' }}
+                            />
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className="type-body font-bold truncate"
+                                  style={{ color: 'var(--text-primary)' }}
+                                >
+                                  {work.titleEn}
+                                </span>
+                                <span
+                                  className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide"
+                                  style={
+                                    work.status === 'published'
+                                      ? {
+                                          backgroundColor: 'var(--accent-soft)',
+                                          color: 'var(--accent-text)',
+                                          border: '1px solid var(--accent-border)',
+                                        }
+                                      : {
+                                          backgroundColor: 'var(--bg-surface)',
+                                          color: 'var(--text-secondary)',
+                                          border: '1px solid var(--border-subtle)',
+                                        }
+                                  }
+                                >
+                                  {work.status === 'published' ? 'Shown' : 'Hidden'}
+                                </span>
+                              </div>
+                              <div
+                                className="type-caption mt-0.5"
+                                style={{ color: 'var(--text-secondary)' }}
                               >
-                                {work.titleEn}
-                              </span>
-                              <span
-                                className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wide"
-                                style={
-                                  work.status === 'published'
-                                    ? {
-                                        backgroundColor: 'var(--accent-soft)',
-                                        color: 'var(--accent-text)',
-                                        border: '1px solid var(--accent-border)',
-                                      }
-                                    : {
-                                        backgroundColor: 'var(--bg-section-alt)',
-                                        color: 'var(--text-secondary)',
-                                        border: '1px solid var(--border-subtle)',
-                                      }
-                                }
-                              >
-                                {work.status}
-                              </span>
-                            </div>
-                            <div
-                              className="type-caption mt-0.5"
-                              style={{ color: 'var(--text-secondary)' }}
-                            >
-                              {work.category === 'Logo Design' ? 'Logo' : work.category} ·{' '}
-                              {work.year} · {work.images.length} full-width{' '}
-                              {work.images.length === 1 ? 'image' : 'images'}
+                                {work.category === 'Logo Design' ? 'Logo' : work.category} ·{' '}
+                                {work.year} · {work.images.length} full-width{' '}
+                                {work.images.length === 1 ? 'image' : 'images'}
+                              </div>
                             </div>
                           </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            disabled={index === 0 || reorderingBusy}
-                            onClick={() => handleReorder(index, -1)}
-                            aria-label={`Move ${work.titleEn} up`}
-                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-35"
-                            style={{
-                              backgroundColor: 'var(--bg-section-alt)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            <ArrowUp className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={index === works.length - 1 || reorderingBusy}
-                            onClick={() => handleReorder(index, 1)}
-                            aria-label={`Move ${work.titleEn} down`}
-                            className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-35"
-                            style={{
-                              backgroundColor: 'var(--bg-section-alt)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            <ArrowDown className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={statusBusyId === work.id}
-                            onClick={() => handleToggleStatus(work)}
-                            className="px-3 h-9 rounded-xl type-caption font-semibold disabled:opacity-50"
-                            style={{
-                              backgroundColor: 'var(--bg-section-alt)',
-                              color: 'var(--text-primary)',
-                              border: '1px solid var(--border-subtle)',
-                            }}
-                          >
-                            {statusBusyId === work.id
-                              ? 'Saving…'
-                              : work.status === 'published'
-                                ? 'Set Draft'
-                                : 'Publish'}
-                          </button>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={index === 0 || reorderingBusy}
+                              onClick={() => handleReorder(index, -1)}
+                              aria-label={`Move ${work.titleEn} up`}
+                              className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-35"
+                              style={{
+                                backgroundColor: 'var(--bg-section-alt)',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              <ArrowUp className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={index === works.length - 1 || reorderingBusy}
+                              onClick={() => handleReorder(index, 1)}
+                              aria-label={`Move ${work.titleEn} down`}
+                              className="w-9 h-9 rounded-xl inline-flex items-center justify-center disabled:opacity-35"
+                              style={{
+                                backgroundColor: 'var(--bg-section-alt)',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              <ArrowDown className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={statusBusyId === work.id}
+                              onClick={() => handleToggleStatus(work)}
+                              aria-label={
+                                work.status === 'published'
+                                  ? `Hide ${work.titleEn}`
+                                  : `Show ${work.titleEn}`
+                              }
+                              className="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl type-caption font-semibold disabled:opacity-50"
+                              style={{
+                                backgroundColor: 'var(--bg-section-alt)',
+                                color: 'var(--text-primary)',
+                                border: '1px solid var(--border-subtle)',
+                              }}
+                            >
+                              {statusBusyId === work.id ? (
+                                <>
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" aria-hidden="true" />
+                                  <span>Saving…</span>
+                                </>
+                              ) : work.status === 'published' ? (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>Hide</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                  <span>Show</span>
+                                </>
+                              )}
+                            </button>
                           <button
                             type="button"
                             onClick={() => openEditForm(work)}
@@ -1504,7 +1544,8 @@ export function DeveloperModal({
                           </button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1645,8 +1686,8 @@ export function DeveloperModal({
                         border: '1px solid var(--border-subtle)',
                       }}
                     >
-                      <option value="published">Published</option>
-                      <option value="draft">Draft</option>
+                      <option value="published">Shown</option>
+                      <option value="draft">Hidden</option>
                     </select>
                   </div>
                 </div>
